@@ -374,6 +374,23 @@ enum AppStringKey {
   sessionsLaneDepth,
   sessionsToolInput,
   sessionsToolOutput,
+  sessionsApprovalFailure,
+  clarificationPanelTitle,
+  clarificationPanelCount,
+  clarificationQuestionTitle,
+  clarificationFromAgent,
+  clarificationDeadline,
+  clarificationNoDeadline,
+  clarificationExpiredLabel,
+  clarificationExpiredBody,
+  clarificationAnswerHint,
+  clarificationSubmit,
+  clarificationSubmitting,
+  clarificationSubmitSemantics,
+  clarificationAnswerFailed,
+  clarificationAnswerSent,
+  clarificationLoadFailed,
+  clarificationRetry,
   agentsTitle,
   agentsWorkingCount,
   agentsNeedsAttentionCount,
@@ -1796,6 +1813,86 @@ abstract class AppStrings {
   /// sessionsToolOutput
   String get sessionsToolOutput => resolve(AppStringKey.sessionsToolOutput);
 
+  /// sessionsApprovalFailure
+  String sessionsApprovalFailure(String error) => _fill(
+        resolve(AppStringKey.sessionsApprovalFailure),
+        {'error': error},
+      );
+
+  /// clarificationPanelTitle
+  String get clarificationPanelTitle =>
+      resolve(AppStringKey.clarificationPanelTitle);
+
+  /// clarificationPanelCount
+  String clarificationPanelCount(int count) => _fill(
+        resolve(AppStringKey.clarificationPanelCount),
+        {'count': '$count'},
+      );
+
+  /// clarificationQuestionTitle
+  String get clarificationQuestionTitle =>
+      resolve(AppStringKey.clarificationQuestionTitle);
+
+  /// clarificationFromAgent
+  String clarificationFromAgent(String agent) => _fill(
+        resolve(AppStringKey.clarificationFromAgent),
+        {'agent': agent},
+      );
+
+  /// clarificationDeadline
+  String clarificationDeadline(String when) => _fill(
+        resolve(AppStringKey.clarificationDeadline),
+        {'when': when},
+      );
+
+  /// clarificationNoDeadline
+  String get clarificationNoDeadline =>
+      resolve(AppStringKey.clarificationNoDeadline);
+
+  /// clarificationExpiredLabel
+  String get clarificationExpiredLabel =>
+      resolve(AppStringKey.clarificationExpiredLabel);
+
+  /// clarificationExpiredBody
+  String get clarificationExpiredBody =>
+      resolve(AppStringKey.clarificationExpiredBody);
+
+  /// clarificationAnswerHint
+  String get clarificationAnswerHint =>
+      resolve(AppStringKey.clarificationAnswerHint);
+
+  /// clarificationSubmit
+  String get clarificationSubmit => resolve(AppStringKey.clarificationSubmit);
+
+  /// clarificationSubmitting
+  String get clarificationSubmitting =>
+      resolve(AppStringKey.clarificationSubmitting);
+
+  /// clarificationSubmitSemantics
+  String clarificationSubmitSemantics(String agent) => _fill(
+        resolve(AppStringKey.clarificationSubmitSemantics),
+        {'agent': agent},
+      );
+
+  /// clarificationAnswerFailed
+  String clarificationAnswerFailed(String error) => _fill(
+        resolve(AppStringKey.clarificationAnswerFailed),
+        {'error': error},
+      );
+
+  /// clarificationAnswerSent
+  String clarificationAnswerSent(String agent) => _fill(
+        resolve(AppStringKey.clarificationAnswerSent),
+        {'agent': agent},
+      );
+
+  /// clarificationLoadFailed
+  String get clarificationLoadFailed =>
+      resolve(AppStringKey.clarificationLoadFailed);
+
+  /// clarificationRetry
+  String get clarificationRetry => resolve(AppStringKey.clarificationRetry);
+
   /// agentsTitle
   String get agentsTitle => resolve(AppStringKey.agentsTitle);
 
@@ -2424,6 +2521,27 @@ class AppStringsEn extends AppStrings {
     AppStringKey.sessionsLaneDepth => 'L{depth}',
     AppStringKey.sessionsToolInput => 'Input:',
     AppStringKey.sessionsToolOutput => 'Output:',
+    AppStringKey.sessionsApprovalFailure =>
+      'Couldn\'t submit the approval: {error}',
+    AppStringKey.clarificationPanelTitle => 'Questions for you',
+    AppStringKey.clarificationPanelCount => '{count} waiting',
+    AppStringKey.clarificationQuestionTitle => 'Question',
+    AppStringKey.clarificationFromAgent => '{agent} is asking',
+    AppStringKey.clarificationDeadline => 'By {when}',
+    AppStringKey.clarificationNoDeadline => 'No deadline',
+    AppStringKey.clarificationExpiredLabel => 'Expired',
+    AppStringKey.clarificationExpiredBody =>
+      'The deadline passed. This question can no longer be answered.',
+    AppStringKey.clarificationAnswerHint => 'Type your answer...',
+    AppStringKey.clarificationSubmit => 'Send answer',
+    AppStringKey.clarificationSubmitting => 'Sending...',
+    AppStringKey.clarificationSubmitSemantics => 'Send answer to {agent}',
+    AppStringKey.clarificationAnswerFailed =>
+      'Couldn\'t send your answer: {error}',
+    AppStringKey.clarificationAnswerSent => 'Answer sent to {agent}.',
+    AppStringKey.clarificationLoadFailed =>
+      'Couldn\'t load agent questions. They may still be waiting.',
+    AppStringKey.clarificationRetry => 'Retry',
     AppStringKey.agentsTitle => 'Agents',
     AppStringKey.agentsWorkingCount => '{count} working',
     AppStringKey.agentsNeedsAttentionCount => '{count} needs attention',
@@ -2953,6 +3071,28 @@ class AppStringsPtBr extends AppStrings {
     AppStringKey.sessionsLaneDepth => 'N{depth}',
     AppStringKey.sessionsToolInput => 'Entrada:',
     AppStringKey.sessionsToolOutput => 'Saída:',
+    AppStringKey.sessionsApprovalFailure =>
+      'Não foi possível enviar a aprovação: {error}',
+    AppStringKey.clarificationPanelTitle => 'Perguntas para você',
+    AppStringKey.clarificationPanelCount => '{count} aguardando',
+    AppStringKey.clarificationQuestionTitle => 'Pergunta',
+    AppStringKey.clarificationFromAgent => '{agent} perguntou',
+    AppStringKey.clarificationDeadline => 'Até {when}',
+    AppStringKey.clarificationNoDeadline => 'Sem prazo',
+    AppStringKey.clarificationExpiredLabel => 'Expirada',
+    AppStringKey.clarificationExpiredBody =>
+      'O prazo passou. Esta pergunta não pode mais ser respondida.',
+    AppStringKey.clarificationAnswerHint => 'Digite sua resposta...',
+    AppStringKey.clarificationSubmit => 'Enviar resposta',
+    AppStringKey.clarificationSubmitting => 'Enviando...',
+    AppStringKey.clarificationSubmitSemantics =>
+      'Enviar resposta para {agent}',
+    AppStringKey.clarificationAnswerFailed =>
+      'Não foi possível enviar sua resposta: {error}',
+    AppStringKey.clarificationAnswerSent => 'Resposta enviada para {agent}.',
+    AppStringKey.clarificationLoadFailed =>
+      'Não foi possível carregar as perguntas do agente. Elas ainda podem estar aguardando.',
+    AppStringKey.clarificationRetry => 'Tentar de novo',
     AppStringKey.agentsTitle => 'Agentes',
     AppStringKey.agentsWorkingCount => '{count} trabalhando',
     AppStringKey.agentsNeedsAttentionCount => '{count} precisam de atenção',

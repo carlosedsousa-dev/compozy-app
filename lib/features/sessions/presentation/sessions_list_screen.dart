@@ -11,6 +11,11 @@ import '../domain/models/session.dart';
 import 'session_chat_screen.dart';
 import 'widgets/session_badges.dart';
 
+/// Attention is either the lifecycle state or a pending clarification/approval
+/// the daemon attached to the session payload.
+bool _sessionNeedsAttention(Session session) =>
+    isSessionAwaitingUser(session.state) || session.hasPendingAttention;
+
 /// Screen displaying the list of starting/active/stopping/stopped CompozyOS
 /// sessions strictly styled after board.jpg and hero.jpg, with "Needs you"
 /// attention triage, search filtering, and theme-aware design tokens.
@@ -85,7 +90,7 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
                     final normalized = selectedFilter.toLowerCase();
                     if (normalized == 'all') return true;
                     if (normalized == 'needs you' || normalized == 'needs_you') {
-                      return isSessionAwaitingUser(s.state);
+                      return _sessionNeedsAttention(s);
                     }
                     return s.state.toLowerCase() == normalized;
                   }).toList();
@@ -103,8 +108,8 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
                   // 3. Sort: "Needs you" attention items first, then chronological
                   final sortedSessions = List<Session>.from(searchFiltered);
                   sortedSessions.sort((a, b) {
-                    final aNeeds = isSessionAwaitingUser(a.state);
-                    final bNeeds = isSessionAwaitingUser(b.state);
+                    final aNeeds = _sessionNeedsAttention(a);
+                    final bNeeds = _sessionNeedsAttention(b);
                     if (aNeeds && !bNeeds) return -1;
                     if (!aNeeds && bNeeds) return 1;
                     return b.updatedAt.compareTo(a.updatedAt);
@@ -387,7 +392,9 @@ class _SessionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final isNeedsYou = isSessionAwaitingUser(session.state);
+    final isNeedsYou = _sessionNeedsAttention(session);
+    final showsPendingBadge =
+        session.hasPendingAttention && !isSessionAwaitingUser(session.state);
 
     return Container(
       key: Key('session_card_${session.id}'),
@@ -427,6 +434,46 @@ class _SessionCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    if (showsPendingBadge) ...[
+                      Container(
+                        key: Key('session_needs_you_badge_${session.id}'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.accent.withValues(alpha: 0.12),
+                          borderRadius: CompozyRadius.pill,
+                          border: Border.all(
+                            color: palette.accent.withValues(alpha: 0.40),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: palette.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              context.strings.sessionsNeedsYou,
+                              style: TextStyle(
+                                color: palette.accent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     StateBadge(state: session.state),
                   ],
                 ),

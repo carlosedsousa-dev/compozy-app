@@ -1,3 +1,4 @@
+import '../models/clarification.dart';
 import '../models/session.dart';
 import '../models/turn.dart';
 
@@ -28,6 +29,28 @@ abstract class SessionRepository {
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
+  });
+
+  /// Fetches the pending clarification questions for [sessionId].
+  ///
+  /// [workspaceId] is the session's own workspace when the caller already
+  /// knows it; it takes precedence over any workspace lookup.
+  Future<List<Clarification>> fetchClarifications(
+    String sessionId, {
+    String? workspaceId,
+  });
+
+  /// Answers one pending clarification.
+  ///
+  /// Pass exactly one of [choiceIndex] (a zero-based index into the
+  /// clarification's `choices`) or [text] (free-form answer); anything else
+  /// throws [ArgumentError].
+  Future<void> answerClarification(
+    String sessionId,
+    String requestId, {
+    int? choiceIndex,
+    String? text,
     String? workspaceId,
   });
 }

@@ -211,6 +211,34 @@ class _E2EMockHttpAdapter implements HttpClientAdapter {
       );
     }
 
+    // 6c. Clarifications: pending questions are fetched on session open.
+    final clarificationsRegex =
+        RegExp(r'^/api/workspaces/[^/]+/sessions/([^/]+)/clarifications$');
+    if (clarificationsRegex.hasMatch(path) &&
+        options.method.toUpperCase() == 'GET') {
+      return ResponseBody.fromString(
+        jsonEncode({'clarifications': <Object>[]}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
+    final clarificationAnswerRegex = RegExp(
+      r'^/api/workspaces/[^/]+/sessions/([^/]+)/clarifications/([^/]+)/answer$',
+    );
+    if (clarificationAnswerRegex.hasMatch(path) &&
+        options.method.toUpperCase() == 'POST') {
+      return ResponseBody.fromString(
+        jsonEncode({'status': 'accepted'}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
     // 7. Loop detail: GET /api/workspaces/:ws/loops/:name
     final loopDetailRegex = RegExp(r'^/api/workspaces/[^/]+/loops/([^/]+)$');
     final loopDetailMatch = loopDetailRegex.firstMatch(path);

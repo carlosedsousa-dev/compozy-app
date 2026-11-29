@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:compozy_app/core/theme/compozy_theme.dart';
 import 'package:compozy_app/features/connection/presentation/connection_banner.dart';
 import 'package:compozy_app/features/sessions/data/session_repository_impl.dart';
+import 'package:compozy_app/features/sessions/domain/models/clarification.dart';
 import 'package:compozy_app/features/sessions/domain/models/session.dart';
 import 'package:compozy_app/features/sessions/domain/models/turn.dart';
 import 'package:compozy_app/features/sessions/domain/repositories/session_repository.dart';
@@ -36,6 +37,21 @@ class _MockSessionRepo implements SessionRepository {
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
+  }) async {}
+
+  @override
+  Future<List<Clarification>> fetchClarifications(
+    String sessionId, {
+    String? workspaceId,
+  }) async => const [];
+
+  @override
+  Future<void> answerClarification(
+    String sessionId,
+    String requestId, {
+    int? choiceIndex,
+    String? text,
     String? workspaceId,
   }) async {}
 }

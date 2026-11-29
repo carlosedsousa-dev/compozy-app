@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'pending_interaction.dart';
+
 /// Domain entity representing a CompozyOS session.
 @immutable
 class Session {
@@ -11,6 +13,9 @@ class Session {
   final DateTime updatedAt;
   final String? workspaceId;
 
+  /// Interactions the daemon reports as waiting on a human decision.
+  final List<PendingInteraction> pendingInteractions;
+
   const Session({
     required this.id,
     required this.name,
@@ -19,7 +24,13 @@ class Session {
     required this.createdAt,
     required this.updatedAt,
     this.workspaceId,
+    this.pendingInteractions = const [],
   });
+
+  /// `true` when a pending clarification or approval still needs the human,
+  /// even if the lifecycle state alone would not look like attention.
+  bool get hasPendingAttention =>
+      pendingInteractions.any((item) => item.isAttentionInteraction);
 
   Session copyWith({
     String? id,
@@ -29,6 +40,7 @@ class Session {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? workspaceId,
+    List<PendingInteraction>? pendingInteractions,
   }) {
     return Session(
       id: id ?? this.id,
@@ -38,6 +50,7 @@ class Session {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       workspaceId: workspaceId ?? this.workspaceId,
+      pendingInteractions: pendingInteractions ?? this.pendingInteractions,
     );
   }
 
@@ -52,7 +65,8 @@ class Session {
           state == other.state &&
           createdAt == other.createdAt &&
           updatedAt == other.updatedAt &&
-          workspaceId == other.workspaceId;
+          workspaceId == other.workspaceId &&
+          listEquals(pendingInteractions, other.pendingInteractions);
 
   @override
   int get hashCode =>
@@ -62,7 +76,8 @@ class Session {
       state.hashCode ^
       createdAt.hashCode ^
       updatedAt.hashCode ^
-      workspaceId.hashCode;
+      workspaceId.hashCode ^
+      Object.hashAll(pendingInteractions);
 
   @override
   String toString() {

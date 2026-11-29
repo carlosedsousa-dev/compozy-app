@@ -1,3 +1,4 @@
+import '../../domain/models/pending_interaction.dart';
 import '../../domain/models/session.dart';
 
 /// Data Transfer Object for serializing/deserializing CompozyOS sessions.
@@ -16,6 +17,12 @@ class SessionDto {
   /// and exposes the value so callers can tell which host a session lives on.
   final String? computerId;
 
+  /// Human-in-the-loop interactions the daemon reports with the session.
+  ///
+  /// Optional on the wire and ignored by older daemons, so an absent or
+  /// malformed value degrades to an empty list.
+  final List<PendingInteraction> pendingInteractions;
+
   const SessionDto({
     required this.id,
     required this.name,
@@ -25,6 +32,7 @@ class SessionDto {
     required this.updatedAt,
     this.workspaceId,
     this.computerId,
+    this.pendingInteractions = const [],
   });
 
   factory SessionDto.fromJson(Map<String, dynamic> json) {
@@ -63,6 +71,9 @@ class SessionDto {
       updatedAt: updatedAt,
       workspaceId: workspaceId,
       computerId: computerId,
+      pendingInteractions: PendingInteraction.listFromJson(
+        json['pending_interactions'] ?? json['pendingInteractions'],
+      ),
     );
   }
 
@@ -76,6 +87,23 @@ class SessionDto {
       'updated_at': updatedAt.toIso8601String(),
       if (workspaceId != null) 'workspace_id': workspaceId,
       if (computerId != null) 'computer_id': computerId,
+      if (pendingInteractions.isNotEmpty)
+        'pending_interactions': pendingInteractions
+            .map(
+              (item) => {
+                'interaction_id': item.id,
+                'kind': item.kind.name,
+                'status': item.status,
+                'title': ?item.title,
+                'choices': item.choices,
+                'decisions': item.decisions,
+                'expires_at': item.expiresAt?.toIso8601String(),
+                'session_id': ?item.sessionId,
+                'provider_request_id': ?item.providerRequestId,
+                'turn_id': ?item.turnId,
+              },
+            )
+            .toList(),
     };
   }
 
@@ -88,6 +116,7 @@ class SessionDto {
       createdAt: createdAt,
       updatedAt: updatedAt,
       workspaceId: workspaceId,
+      pendingInteractions: pendingInteractions,
     );
   }
 }

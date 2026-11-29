@@ -26,6 +26,9 @@ class ApprovalCard extends StatelessWidget {
   final bool? isApproved;
   final bool isProcessing;
 
+  /// Inline failure message; the card stays actionable while it is shown.
+  final String? errorMessage;
+
   const ApprovalCard({
     super.key,
     this.title,
@@ -37,6 +40,7 @@ class ApprovalCard extends StatelessWidget {
     this.onDecision,
     this.isApproved,
     this.isProcessing = false,
+    this.errorMessage,
   });
 
   Widget _buildNeedsYouBanner(BuildContext context, CompozyPalette palette) {
@@ -146,6 +150,39 @@ class ApprovalCard extends StatelessWidget {
           color: palette.muted,
           height: 1.4,
         ),
+      ),
+    );
+  }
+
+  Widget _buildError(CompozyPalette palette, String message) {
+    return Container(
+      key: const Key('approval_card_error'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: palette.danger.withValues(alpha: 0.12),
+        borderRadius: CompozyRadius.input,
+        border: Border.all(
+          color: palette.danger.withValues(alpha: 0.35),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, size: 14, color: palette.danger),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: palette.danger,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -356,6 +393,10 @@ class ApprovalCard extends StatelessWidget {
           if (details != null) ...[
             const SizedBox(height: 10),
             _buildDetails(palette),
+          ],
+          if (errorMessage != null) ...[
+            const SizedBox(height: 10),
+            _buildError(palette, errorMessage!),
           ],
           const SizedBox(height: 14),
           _buildActionButtons(context, palette),

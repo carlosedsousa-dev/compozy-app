@@ -9,11 +9,13 @@ import '../../../core/presentation/widgets/compozy_error_state.dart';
 import '../../../core/presentation/widgets/compozy_skeleton.dart';
 import '../../../core/theme/compozy_theme.dart';
 import '../data/session_repository_impl.dart';
+import '../domain/models/clarification.dart';
 import '../domain/models/session.dart';
 import '../domain/models/turn.dart';
 import 'session_draft_provider.dart';
 import 'widgets/approval_card.dart';
 import 'widgets/chat_bubble.dart';
+import 'widgets/clarification_panel.dart';
 import 'widgets/session_badges.dart';
 import 'widgets/subagents_drawer.dart';
 import 'widgets/tool_execution_pill.dart';
@@ -54,8 +56,20 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
   String? _streamingTurnId;
   final Map<String, SessionToolExecutionEvent> _activeToolExecutions = {};
   final Map<String, SessionApprovalRequestEvent> _pendingApprovals = {};
+  final Set<String> _processingApprovals = {};
+  final Map<String, String> _approvalErrors = {};
   List<Turn>? _streamTurns;
   bool _isStreaming = false;
+
+  // Pending clarification (agent question) state.
+  final Set<String> _answeringClarifications = {};
+  final Set<String> _answeredClarifications = {};
+  final Map<String, String> _clarificationErrors = {};
+
+  ClarificationsRequest get _clarificationsRequest => (
+        sessionId: widget.session.id,
+        workspaceId: widget.session.workspaceId,
+      );
 
   bool get _isSessionBusy {
     final state = (_currentSessionState ?? widget.session.state).toLowerCase();
@@ -301,9 +315,13 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
     required String approvalKey,
     required bool approved,
     String? toolName,
+    SessionApprovalRequestEvent? liveEvent,
   }) async {
+    if (_processingApprovals.contains(approvalKey)) return;
+
     setState(() {
-      _pendingApprovals.remove(approvalKey);
+      _processingApprovals.add(approvalKey);
+      _approvalErrors.remove(approvalKey);
     });
 
     try {
@@ -314,9 +332,12 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
         approvalId: approvalKey,
         workspaceId: widget.session.workspaceId,
       );
-    } catch (_) {}
 
-    if (mounted) {
+      if (!mounted) return;
+      setState(() {
+        _processingApprovals.remove(approvalKey);
+        _pendingApprovals.remove(approvalKey);
+      });
       showCompozySnack(
         context,
         approved
@@ -324,6 +345,70 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
             : context.strings.sessionsToolRejected,
         isError: false,
       );
+    } catch (e) {
+      if (!mounted) return;
+      final message = context.strings.sessionsApprovalFailure(e.toString());
+      setState(() {
+        _processingApprovals.remove(approvalKey);
+        _approvalErrors[approvalKey] = message;
+      });
+      // Live approval cards keep the failure inline; a turn-embedded card has
+      // no inline error surface, so it falls back to a snackbar.
+      if (liveEvent == null) {
+        showCompozySnack(context, message, isError: true);
+      }
+    }
+  }
+
+  Future<void> _submitClarification(
+    Clarification clarification, {
+    int? choiceIndex,
+    String? text,
+  }) async {
+    final requestId = clarification.requestId;
+    if (_answeringClarifications.contains(requestId)) return;
+    if (clarification.isExpiredAt(DateTime.now())) return;
+
+    setState(() {
+      _answeringClarifications.add(requestId);
+      _clarificationErrors.remove(requestId);
+    });
+
+    try {
+      final repository = ref.read(sessionRepositoryProvider);
+      await repository.answerClarification(
+        widget.session.id,
+        requestId,
+        choiceIndex: choiceIndex,
+        text: text,
+        workspaceId: widget.session.workspaceId,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _answeringClarifications.remove(requestId);
+        _answeredClarifications.add(requestId);
+        _clarificationErrors.remove(requestId);
+      });
+
+      final agent = clarification.agentName.trim();
+      showCompozySnack(
+        context,
+        context.strings.clarificationAnswerSent(
+          agent.isEmpty ? 'agent' : agent,
+        ),
+        isError: false,
+      );
+      // The daemon is the source of truth for what is still pending: refetch
+      // right after a successful answer instead of assuming it disappeared.
+      ref.invalidate(sessionClarificationsProvider(_clarificationsRequest));
+    } catch (e) {
+      if (!mounted) return;
+      final message = context.strings.clarificationAnswerFailed(e.toString());
+      setState(() {
+        _answeringClarifications.remove(requestId);
+        _clarificationErrors[requestId] = message;
+      });
     }
   }
 
@@ -340,6 +425,14 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
 
     final palette = context.palette;
     final historyAsync = ref.watch(sessionHistoryProvider(widget.session.id));
+    final clarificationsAsync =
+        ref.watch(sessionClarificationsProvider(_clarificationsRequest));
+    final pendingClarifications = clarificationsAsync.maybeWhen(
+      data: (items) => items
+          .where((item) => !_answeredClarifications.contains(item.requestId))
+          .toList(growable: false),
+      orElse: () => const <Clarification>[],
+    );
 
     return Scaffold(
       key: _scaffoldKey,
@@ -389,6 +482,17 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
                   ),
               ],
             ),
+          ),
+
+          // Pending agent questions, pinned above the composer so a question
+          // is visible on open and stays reachable while the transcript scrolls.
+          if (clarificationsAsync.hasError)
+            _buildClarificationsLoadError(palette),
+          ClarificationsPanel(
+            clarifications: pendingClarifications,
+            submittingRequestIds: _answeringClarifications,
+            errorsByRequestId: _clarificationErrors,
+            onAnswer: _submitClarification,
           ),
 
           // Docked prompt input bar container (mirrors hero.jpg)
@@ -510,8 +614,55 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
     );
   }
 
-  Widget _buildScrollToLatestButton(CompozyPalette palette) {
-    return Semantics(
+  Widget _buildClarificationsLoadError(CompozyPalette palette) {
+    return Container(
+      key: const Key('clarifications_load_error'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+      decoration: BoxDecoration(
+        color: palette.surface2,
+        border: Border(
+          top: BorderSide(color: palette.line, width: 1),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, size: 14, color: palette.danger),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.strings.clarificationLoadFailed,
+              style: TextStyle(
+                color: palette.muted,
+                fontSize: 12,
+                height: 1.3,
+              ),
+            ),
+          ),
+          TextButton(
+            key: const Key('clarifications_load_retry'),
+            onPressed: () => ref.invalidate(
+              sessionClarificationsProvider(_clarificationsRequest),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: palette.fgStrong,
+              minimumSize: const Size(48, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            child: Text(
+              context.strings.clarificationRetry,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScrollToLatestButton(CompozyPalette palette) {    return Semantics(
       button: true,
       label: context.strings.sessionsScrollToLatestSemantics,
       child: Material(
@@ -674,15 +825,19 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
                       toolName: approvalEvent.toolName,
                       description: approvalEvent.description,
                       details: approvalEvent.input,
+                      isProcessing: _processingApprovals.contains(key),
+                      errorMessage: _approvalErrors[key],
                       onApprove: () => _handleApprovalDecision(
                         approvalKey: key,
                         approved: true,
                         toolName: approvalEvent.toolName,
+                        liveEvent: approvalEvent,
                       ),
                       onReject: () => _handleApprovalDecision(
                         approvalKey: key,
                         approved: false,
                         toolName: approvalEvent.toolName,
+                        liveEvent: approvalEvent,
                       ),
                     );
                   }

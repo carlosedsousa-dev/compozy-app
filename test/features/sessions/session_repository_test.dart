@@ -6,6 +6,7 @@ import 'package:compozy_app/core/network/api_exceptions.dart';
 import 'package:compozy_app/core/network/compozy_api_client.dart';
 import 'package:compozy_app/features/sessions/data/session_repository_impl.dart';
 import 'package:compozy_app/features/sessions/data/sources/session_remote_data_source.dart';
+import 'package:compozy_app/features/sessions/domain/models/pending_interaction.dart';
 import 'package:compozy_app/features/sessions/domain/models/session.dart';
 import 'package:compozy_app/features/sessions/domain/models/turn.dart';
 import 'package:dio/dio.dart';
@@ -645,6 +646,362 @@ void main() {
           workspaceId: 'ws_main',
         ),
         throwsA(isA<SessionBusyException>()),
+      );
+    });
+
+    test('parses pending_interactions into typed interactions without breaking the list', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = _MockHttpClientAdapter(
+        statusCode: 200,
+        responseBody: jsonEncode({
+          'sessions': [
+            {
+              'id': 'sess_pending',
+              'name': 'Pending Worker',
+              'agent_name': 'designer',
+              'state': 'active',
+              'workspace_id': 'ws_main',
+              'updated_at': '2026-11-23T01:00:00.000Z',
+              'pending_interactions': [
+                {
+                  'interaction_id': 'pi-1',
+                  'kind': 'clarification',
+                  'status': 'pending',
+                  'title': 'Pick a target',
+                  'choices': ['staging', 'production'],
+                  'decisions': <String>[],
+                  'expires_at': '2026-12-01T10:00:00.000Z',
+                  'session_id': 'sess_pending',
+                  'provider_request_id': 'req-1',
+                  'turn_id': 'turn-1',
+                },
+                {
+                  'interaction_id': 'pi-2',
+                  'kind': 'approval',
+                  'status': 'approved',
+                  // title/choices/decisions/expires_at intentionally omitted
+                },
+                {'interaction_id': '', 'kind': 'clarification', 'status': 'pending'},
+                {'kind': 'clarification', 'status': 'pending'},
+              ],
+            },
+            {
+              'id': 'sess_resolved',
+              'state': 'active',
+              'pending_interactions': [
+                {
+                  'interaction_id': 'pi-3',
+                  'kind': 'approval',
+                  'status': 'resolved',
+                },
+              ],
+            },
+            {
+              'id': 'sess_malformed',
+              'state': 'active',
+              'pending_interactions': 'not-a-list',
+            },
+          ],
+        }),
+      );
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      final sessions = await repository.getSessions();
+      expect(sessions, hasLength(3));
+
+      final pending = sessions[0];
+      // Entries without an id are dropped; optional fields degrade safely.
+      expect(pending.pendingInteractions, hasLength(2));
+      final clarification = pending.pendingInteractions[0];
+      expect(clarification.id, equals('pi-1'));
+      expect(
+        clarification.kind,
+        equals(PendingInteractionKind.clarification),
+      );
+      expect(clarification.status, equals('pending'));
+      expect(clarification.choices, equals(['staging', 'production']));
+      expect(
+        clarification.expiresAt,
+        equals(DateTime.parse('2026-12-01T10:00:00.000Z')),
+      );
+      expect(clarification.sessionId, equals('sess_pending'));
+      expect(clarification.providerRequestId, equals('req-1'));
+      expect(clarification.turnId, equals('turn-1'));
+
+      final approval = pending.pendingInteractions[1];
+      expect(approval.kind, equals(PendingInteractionKind.approval));
+      expect(approval.title, isNull);
+      expect(approval.choices, isEmpty);
+      expect(approval.expiresAt, isNull);
+
+      expect(pending.hasPendingAttention, isTrue);
+      expect(sessions[1].hasPendingAttention, isFalse);
+      expect(sessions[2].pendingInteractions, isEmpty);
+    });
+
+    test('fetchClarifications parses the workspace-scoped payload', () async {
+      final adapter = _RoutingHttpClientAdapter((options) {
+        if (options.path == '/api/sessions') {
+          return _jsonResponse({
+            'sessions': [
+              {'id': 'sess_1', 'workspace_id': 'ws_main', 'state': 'active'},
+            ],
+          });
+        }
+        if (options.path ==
+            '/api/workspaces/ws_main/sessions/sess_1/clarifications') {
+          return _jsonResponse({
+            'clarifications': [
+              {
+                'request_id': 'req-1',
+                'session_id': 'sess_1',
+                'agent_name': 'designer',
+                'question': 'Which environment should I deploy to?',
+                'choices': ['staging', 'production'],
+                'asked_at': '2026-11-23T01:00:00.000Z',
+                'deadline': '2026-11-23T01:10:00.000Z',
+              },
+              {
+                'request_id': 'req-2',
+                'session_id': 'sess_1',
+                'agent_name': 'fixer',
+                'question': 'Anything else?',
+                'choices': <String>[],
+                'asked_at': '2026-11-23T01:01:00.000Z',
+                'deadline': null,
+              },
+              // Unusable entries never crash the list.
+              {'request_id': '', 'question': 'dropped'},
+              {'request_id': 'req-3', 'question': ''},
+            ],
+          });
+        }
+        return _jsonResponse({'error': 'Not found: ${options.path}'}, statusCode: 404);
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = adapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      final clarifications = await repository.fetchClarifications('sess_1');
+
+      expect(clarifications, hasLength(2));
+      expect(clarifications[0].requestId, equals('req-1'));
+      expect(clarifications[0].agentName, equals('designer'));
+      expect(
+        clarifications[0].question,
+        equals('Which environment should I deploy to?'),
+      );
+      expect(clarifications[0].choices, equals(['staging', 'production']));
+      expect(
+        clarifications[0].deadline,
+        equals(DateTime.parse('2026-11-23T01:10:00.000Z')),
+      );
+      expect(clarifications[1].choices, isEmpty);
+      expect(clarifications[1].deadline, isNull);
+
+      expect(
+        adapter.requests.map((r) => r.path),
+        containsAllInOrder([
+          '/api/sessions',
+          '/api/workspaces/ws_main/sessions/sess_1/clarifications',
+        ]),
+      );
+      // No global clarification path is ever used.
+      expect(
+        adapter.requests.where(
+          (r) => RegExp(r'^/api/sessions/[^/]+/clarifications').hasMatch(r.path),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('fetchClarifications prefers the explicit session workspace', () async {
+      final mockAdapter = _MockHttpClientAdapter(
+        statusCode: 200,
+        responseBody: jsonEncode({'clarifications': <Object>[]}),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = mockAdapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await repository.fetchClarifications(
+        'sess_1',
+        workspaceId: 'ws_explicit',
+      );
+
+      expect(
+        mockAdapter.lastRequestOptions?.path,
+        equals('/api/workspaces/ws_explicit/sessions/sess_1/clarifications'),
+      );
+      expect(mockAdapter.lastRequestOptions?.method, equals('GET'));
+    });
+
+    test('answerClarification posts choice_index to the workspace-scoped answer endpoint', () async {
+      final mockAdapter = _MockHttpClientAdapter(
+        statusCode: 200,
+        responseBody: jsonEncode({'status': 'accepted'}),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = mockAdapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await repository.answerClarification(
+        'sess_1',
+        'req-9',
+        choiceIndex: 1,
+        workspaceId: 'ws_main',
+      );
+
+      expect(
+        mockAdapter.lastRequestOptions?.path,
+        equals(
+          '/api/workspaces/ws_main/sessions/sess_1/clarifications/req-9/answer',
+        ),
+      );
+      expect(mockAdapter.lastRequestOptions?.method, equals('POST'));
+      expect(
+        mockAdapter.lastRequestBody,
+        equals(<String, dynamic>{'choice_index': 1}),
+      );
+    });
+
+    test('answerClarification posts a trimmed text answer', () async {
+      final mockAdapter = _MockHttpClientAdapter(
+        statusCode: 200,
+        responseBody: jsonEncode({'status': 'accepted'}),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = mockAdapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await repository.answerClarification(
+        'sess_1',
+        'req-10',
+        text: '  Use the staging cluster  ',
+        workspaceId: 'ws_main',
+      );
+
+      expect(
+        mockAdapter.lastRequestOptions?.path,
+        equals(
+          '/api/workspaces/ws_main/sessions/sess_1/clarifications/req-10/answer',
+        ),
+      );
+      expect(
+        mockAdapter.lastRequestBody,
+        equals(<String, dynamic>{'text': 'Use the staging cluster'}),
+      );
+    });
+
+    test('answerClarification rejects ambiguous or empty answers without a network call', () async {
+      final mockAdapter = _MockHttpClientAdapter(statusCode: 200);
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = mockAdapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await expectLater(
+        () => repository.answerClarification(
+          'sess_1',
+          'req-11',
+          workspaceId: 'ws_main',
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        () => repository.answerClarification(
+          'sess_1',
+          'req-11',
+          choiceIndex: 0,
+          text: 'both',
+          workspaceId: 'ws_main',
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        () => repository.answerClarification(
+          'sess_1',
+          'req-11',
+          text: '   ',
+          workspaceId: 'ws_main',
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      expect(mockAdapter.lastRequestOptions, isNull);
+    });
+
+    test('answerClarification surfaces failures without falling back to a global path', () async {
+      final adapter = _RoutingHttpClientAdapter((options) {
+        if (options.path ==
+            '/api/workspaces/ws_main/sessions/sess_1/clarifications/req-12/answer') {
+          return _jsonResponse(
+            {'error': 'Question already expired'},
+            statusCode: 409,
+          );
+        }
+        return _jsonResponse({'error': 'Not found: ${options.path}'}, statusCode: 404);
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = adapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await expectLater(
+        () => repository.answerClarification(
+          'sess_1',
+          'req-12',
+          choiceIndex: 0,
+          workspaceId: 'ws_main',
+        ),
+        throwsA(isA<CompozyApiException>()),
+      );
+
+      expect(adapter.requests, hasLength(1));
+      expect(
+        adapter.requests.single.path,
+        equals(
+          '/api/workspaces/ws_main/sessions/sess_1/clarifications/req-12/answer',
+        ),
+      );
+      expect(
+        adapter.requests.where(
+          (r) => r.path.startsWith('/api/sessions/'),
+        ),
+        isEmpty,
       );
     });
 

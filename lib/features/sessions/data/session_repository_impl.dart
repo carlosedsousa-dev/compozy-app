@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/models/clarification.dart';
 import '../domain/models/session.dart';
 import '../domain/models/turn.dart';
 import '../domain/repositories/session_repository.dart';
@@ -26,6 +27,23 @@ final sessionHistoryProvider =
     FutureProvider.family<List<Turn>, String>((ref, sessionId) async {
   final repository = ref.watch(sessionRepositoryProvider);
   return repository.getSessionHistory(sessionId);
+});
+
+/// Identifies the clarification list for one session open.
+typedef ClarificationsRequest = ({String sessionId, String? workspaceId});
+
+/// Riverpod provider to fetch the pending clarification questions of a session.
+///
+/// Keyed by session + workspace so the request is always workspace-scoped.
+/// Auto-disposed on purpose: reopening a session refetches the daemon, which
+/// is the only authoritative source for pending questions.
+final sessionClarificationsProvider = FutureProvider.autoDispose
+    .family<List<Clarification>, ClarificationsRequest>((ref, request) {
+  final repository = ref.watch(sessionRepositoryProvider);
+  return repository.fetchClarifications(
+    request.sessionId,
+    workspaceId: request.workspaceId,
+  );
 });
 
 /// Riverpod provider for the currently selected session filter.
@@ -96,6 +114,34 @@ class SessionRepositoryImpl implements SessionRepository {
       sessionId,
       approved: approved,
       approvalId: approvalId,
+      workspaceId: workspaceId,
+    );
+  }
+
+  @override
+  Future<List<Clarification>> fetchClarifications(
+    String sessionId, {
+    String? workspaceId,
+  }) {
+    return remoteDataSource.fetchClarifications(
+      sessionId,
+      workspaceId: workspaceId,
+    );
+  }
+
+  @override
+  Future<void> answerClarification(
+    String sessionId,
+    String requestId, {
+    int? choiceIndex,
+    String? text,
+    String? workspaceId,
+  }) {
+    return remoteDataSource.answerClarification(
+      sessionId,
+      requestId,
+      choiceIndex: choiceIndex,
+      text: text,
       workspaceId: workspaceId,
     );
   }

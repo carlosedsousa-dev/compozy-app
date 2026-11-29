@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:compozy_app/features/connection/presentation/connection_banner.dart';
 import 'package:compozy_app/features/sessions/data/session_repository_impl.dart';
+import 'package:compozy_app/features/sessions/domain/models/pending_interaction.dart';
 import 'package:compozy_app/features/sessions/domain/models/session.dart';
 import 'package:compozy_app/features/sessions/presentation/sessions_list_screen.dart';
 
@@ -294,6 +295,97 @@ void main() {
           expect(find.byKey(Key('session_card_$id')), findsNothing);
         }
       }
+    });
+    testWidgets('pending interactions light up Needs you even when the state is active', (tester) async {
+      final now = DateTime.now();
+      const pendingClarification = PendingInteraction(
+        id: 'pi-1',
+        kind: PendingInteractionKind.clarification,
+        status: 'pending',
+        title: 'Pick a target',
+      );
+      const resolvedApproval = PendingInteraction(
+        id: 'pi-2',
+        kind: PendingInteractionKind.approval,
+        status: 'approved',
+      );
+
+      final sessions = [
+        Session(
+          id: 'sess-quiet',
+          name: 'Quiet Active Worker',
+          agent: 'fixer',
+          state: 'active',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Session(
+          id: 'sess-asking',
+          name: 'Asking Worker',
+          agent: 'designer',
+          state: 'active',
+          createdAt: now.subtract(const Duration(minutes: 10)),
+          updatedAt: now.subtract(const Duration(minutes: 5)),
+          pendingInteractions: const [pendingClarification],
+        ),
+        Session(
+          id: 'sess-resolved',
+          name: 'Resolved Worker',
+          agent: 'auditor',
+          state: 'active',
+          createdAt: now.subtract(const Duration(minutes: 8)),
+          updatedAt: now.subtract(const Duration(minutes: 2)),
+          pendingInteractions: const [resolvedApproval],
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionsProvider.overrideWith((ref) => Future.value(sessions)),
+            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+          ],
+          child: const MaterialApp(home: SessionsListScreen()),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('session_needs_you_badge_sess-asking')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('session_needs_you_badge_sess-quiet')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('session_needs_you_badge_sess-resolved')),
+        findsNothing,
+      );
+
+      // Attention sorts first even though it is not the most recently updated.
+      final askingY = tester
+          .getTopLeft(find.byKey(const Key('session_card_sess-asking')))
+          .dy;
+      final quietY = tester
+          .getTopLeft(find.byKey(const Key('session_card_sess-quiet')))
+          .dy;
+      expect(askingY, lessThan(quietY));
+
+      // The Needs you filter includes it and excludes the resolved one.
+      await tester.tap(find.byKey(const Key('filter_chip_needs_you')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('session_card_sess-asking')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('session_card_sess-quiet')), findsNothing);
+      expect(
+        find.byKey(const Key('session_card_sess-resolved')),
+        findsNothing,
+      );
     });
   });
 }

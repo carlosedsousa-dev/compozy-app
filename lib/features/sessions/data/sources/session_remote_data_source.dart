@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/network/compozy_api_client.dart';
+import '../../domain/models/clarification.dart';
 import '../models/session_dto.dart';
 import '../models/turn_dto.dart';
 
@@ -52,6 +53,26 @@ abstract class SessionRemoteDataSource {
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
+  });
+
+  /// Fetches the questions the daemon is waiting on for [sessionId].
+  ///
+  /// Always workspace-scoped; see [resolveWorkspaceId] for the resolution order.
+  Future<List<Clarification>> fetchClarifications(
+    String sessionId, {
+    String? workspaceId,
+  });
+
+  /// Answers one pending clarification.
+  ///
+  /// Exactly one of [choiceIndex] and [text] must be supplied. Always
+  /// workspace-scoped; never posts to a global session path.
+  Future<void> answerClarification(
+    String sessionId,
+    String requestId, {
+    int? choiceIndex,
+    String? text,
     String? workspaceId,
   });
 }
@@ -217,6 +238,53 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
       data: payload,
     );
   }
+
+  @override
+  Future<List<Clarification>> fetchClarifications(
+    String sessionId, {
+    String? workspaceId,
+  }) async {
+    final wsId = await resolveWorkspaceId(sessionId, workspaceId: workspaceId);
+    final response = await apiClient.get(
+      _clarificationsPath(wsId, sessionId),
+    );
+
+    final raw = response['clarifications'] ?? response['data'];
+    return Clarification.listFromJson(raw);
+  }
+
+  @override
+  Future<void> answerClarification(
+    String sessionId,
+    String requestId, {
+    int? choiceIndex,
+    String? text,
+    String? workspaceId,
+  }) async {
+    final trimmedText = text?.trim();
+    final hasText = trimmedText != null && trimmedText.isNotEmpty;
+    if ((choiceIndex == null) == !hasText) {
+      throw ArgumentError(
+        'Provide exactly one of choiceIndex or a non-empty text answer',
+      );
+    }
+    if (requestId.trim().isEmpty) {
+      throw ArgumentError('Clarification requestId cannot be empty');
+    }
+
+    final wsId = await resolveWorkspaceId(sessionId, workspaceId: workspaceId);
+    final encodedRequestId = Uri.encodeComponent(requestId);
+
+    await apiClient.post(
+      '${_clarificationsPath(wsId, sessionId)}/$encodedRequestId/answer',
+      data: choiceIndex != null
+          ? {'choice_index': choiceIndex}
+          : {'text': trimmedText},
+    );
+  }
+
+  String _clarificationsPath(String workspaceId, String sessionId) =>
+      '/api/workspaces/$workspaceId/sessions/$sessionId/clarifications';
 
   void _cacheWorkspaces(Iterable<SessionDto> sessions) {
     for (final dto in sessions) {
