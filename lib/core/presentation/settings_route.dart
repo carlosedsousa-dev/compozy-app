@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/settings/presentation/settings_screen.dart';
+import '../i18n/app_strings.dart';
 import '../theme/compozy_theme.dart';
 import 'compozy_feedback.dart';
 
@@ -24,6 +25,7 @@ class CompozySettingsRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final strings = context.strings;
 
     return Scaffold(
       backgroundColor: palette.desk,
@@ -33,7 +35,7 @@ class CompozySettingsRoute extends StatelessWidget {
         leading: IconButton(
           key: const Key('settings_back_button'),
           icon: Icon(Icons.arrow_back, color: palette.fg),
-          tooltip: 'Back',
+          tooltip: strings.settingsBack,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () {
             compozyHaptic();
@@ -41,7 +43,7 @@ class CompozySettingsRoute extends StatelessWidget {
           },
         ),
         title: Text(
-          'Settings',
+          strings.settingsLabel,
           style: TextStyle(
             color: palette.fgStrong,
             fontSize: 16,

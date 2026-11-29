@@ -140,10 +140,20 @@ void main() {
         // Verify sheet closed and SettingsScreen is pushed
         expect(find.byKey(const Key('workspace_menu_sheet')), findsNothing);
         expect(find.byType(SettingsScreen), findsOneWidget);
-        expect(find.text('Daemon Settings'), findsOneWidget);
+        expect(find.byKey(const Key('settings_category_daemon')), findsOneWidget);
+        expect(find.byKey(const Key('settings_base_url_field')), findsNothing);
+
+        // The daemon controls live in their own category.
+        await tester.tap(find.byKey(const Key('settings_category_daemon')));
+        await tester.pumpAndSettle();
         expect(find.byKey(const Key('settings_base_url_field')), findsOneWidget);
         expect(find.byKey(const Key('settings_test_connection_button')), findsOneWidget);
         expect(find.byKey(const Key('settings_save_button')), findsOneWidget);
+
+        // Back from the category returns to the index.
+        await tester.tap(find.byKey(const Key('settings_subpage_back_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('settings_category_daemon')), findsOneWidget);
 
         // Verify back button pops back to shell
         expect(find.byKey(const Key('settings_back_button')), findsOneWidget);
@@ -202,8 +212,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SettingsScreen), findsOneWidget);
-        expect(find.text('Daemon Settings'), findsOneWidget);
         expect(find.byKey(const Key('settings_screen')), findsOneWidget);
+        expect(find.byKey(const Key('settings_category_daemon')), findsOneWidget);
 
         // Pop back
         await tester.tap(find.byKey(const Key('settings_back_button')));

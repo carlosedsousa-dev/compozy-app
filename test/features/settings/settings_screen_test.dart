@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:compozy_app/core/network/health_checker.dart';
+import 'package:compozy_app/core/presentation/workspace_catalog.dart';
 import 'package:compozy_app/core/settings/settings.dart';
 import 'package:compozy_app/core/settings/settings_repository.dart';
 import 'package:compozy_app/core/theme/compozy_theme.dart';
@@ -12,7 +13,8 @@ import 'package:compozy_app/features/settings/presentation/settings_screen.dart'
 class _FakeHealthChecker extends HealthChecker {
   final bool healthy;
 
-  _FakeHealthChecker({required this.healthy}) : super(baseUrl: 'http://localhost:2123');
+  _FakeHealthChecker({required this.healthy})
+    : super(baseUrl: 'http://localhost:2123');
 
   @override
   Future<bool> checkHealth() async => healthy;
@@ -22,7 +24,7 @@ class _InMemorySettingsRepository implements SettingsRepository {
   Settings _settings;
 
   _InMemorySettingsRepository([Settings? initial])
-      : _settings = initial ?? const Settings();
+    : _settings = initial ?? const Settings();
 
   @override
   Settings? get cachedSettings => _settings;
@@ -44,9 +46,48 @@ class _InMemorySettingsRepository implements SettingsRepository {
   }
 }
 
+Widget _host(
+  _InMemorySettingsRepository repository, {
+  bool? isAndroid,
+  List<Override> overrides = const [],
+  ThemeData? theme,
+}) {
+  return ProviderScope(
+    overrides: [
+      settingsRepositoryProvider.overrideWithValue(repository),
+      settingsProvider.overrideWith((ref) => SettingsNotifier(repository)),
+      connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+      workspaceCatalogProvider.overrideWith((ref) async => const []),
+      ...overrides,
+    ],
+    child: MaterialApp(
+      theme: theme ?? CompozyTheme.darkTheme,
+      home: SettingsScreen(isAndroid: isAndroid),
+    ),
+  );
+}
+
+Future<void> _openCategory(WidgetTester tester, String id) async {
+  final finder = find.byKey(Key('settings_category_$id'));
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void _usePhoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(400, 900);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   group('testSettingsScreen (IT-005)', () {
-    testWidgets('renders input fields with initial settings and action buttons', (tester) async {
+    testWidgets('index lists the categories before any control is shown', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository(
         const Settings(
           baseUrl: 'http://localhost:2123',
@@ -55,25 +96,64 @@ void main() {
         ),
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
-          ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(),
-          ),
+      await tester.pumpWidget(_host(repo));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('settings_screen')), findsOneWidget);
+      expect(
+        find.text(
+          'Daemon, appearance, language, onboarding and app information.',
+        ),
+        findsOneWidget,
+      );
+
+      for (final id in [
+        'daemon',
+        'appearance',
+        'language',
+        'onboarding',
+        'about',
+      ]) {
+        expect(find.byKey(Key('settings_category_$id')), findsOneWidget);
+      }
+
+      expect(find.text('Daemon'), findsOneWidget);
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Onboarding'), findsOneWidget);
+      expect(find.text('About'), findsOneWidget);
+
+      // Truthful current values, never fabricated.
+      expect(find.text('localhost'), findsOneWidget);
+      expect(find.text('Dark'), findsOneWidget);
+      expect(find.text('System'), findsOneWidget);
+      expect(find.text('v0.2.0'), findsOneWidget);
+
+      // Controls live on the subpage, not on the index.
+      expect(find.byKey(const Key('settings_base_url_field')), findsNothing);
+      expect(find.byKey(const Key('settings_save_button')), findsNothing);
+    });
+
+    testWidgets('daemon subpage renders input fields and action buttons', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
+      final repo = _InMemorySettingsRepository(
+        const Settings(
+          baseUrl: 'http://localhost:2123',
+          apiToken: 'initial-token',
+          activeWorkspaceId: 'ws-main',
         ),
       );
 
+      await tester.pumpWidget(_host(repo));
       await tester.pumpAndSettle();
+      await _openCategory(tester, 'daemon');
 
-      // Header
-      expect(find.text('Daemon Settings'), findsOneWidget);
-      expect(find.text('REST API'), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings_subpage_back_button')),
+        findsOneWidget,
+      );
 
       // Input fields
       expect(find.byKey(const Key('settings_base_url_field')), findsOneWidget);
@@ -83,46 +163,42 @@ void main() {
       // Verify prefilled values
       expect(find.text('http://localhost:2123'), findsOneWidget);
       expect(find.text('initial-token'), findsOneWidget);
-      expect(find.text('ws-main'), findsOneWidget);
+      expect(find.text('ws-main'), findsWidgets);
 
       // Action buttons
-      expect(find.byKey(const Key('settings_test_connection_button')), findsOneWidget);
-      expect(find.text('Test Connection'), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings_test_connection_button')),
+        findsOneWidget,
+      );
+      expect(find.text('Test connection'), findsOneWidget);
       expect(find.byKey(const Key('settings_save_button')), findsOneWidget);
-      expect(find.text('Save Changes'), findsOneWidget);
+      expect(find.text('Save changes'), findsOneWidget);
       expect(find.byKey(const Key('settings_reset_button')), findsOneWidget);
-      expect(find.text('Reset Defaults'), findsOneWidget);
+      expect(find.text('Reset to defaults'), findsOneWidget);
     });
 
-    testWidgets('displays inline error text when invalid Base URL is entered', (tester) async {
+    testWidgets('displays inline error text when invalid Base URL is entered', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository(
         const Settings(baseUrl: 'http://localhost:2123'),
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
-          ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(),
-          ),
-        ),
-      );
-
+      await tester.pumpWidget(_host(repo));
       await tester.pumpAndSettle();
+      await _openCategory(tester, 'daemon');
 
       final baseUrlField = find.byKey(const Key('settings_base_url_field'));
 
-      // Enter invalid URL missing scheme and host
+      // Enter invalid URL with a non-http scheme
       await tester.enterText(baseUrlField, 'ftp://');
       await tester.pumpAndSettle();
 
-      // Verify inline error text appears under the field
-      expect(find.text('URL scheme must be http:// or https://'), findsOneWidget);
+      expect(
+        find.text('The URL scheme must be http:// or https://'),
+        findsOneWidget,
+      );
 
       // Enter completely malformed string
       await tester.enterText(baseUrlField, 'not a valid url');
@@ -137,399 +213,403 @@ void main() {
       await tester.enterText(baseUrlField, '   ');
       await tester.pumpAndSettle();
 
-      expect(find.text('Daemon Base URL is required'), findsOneWidget);
+      expect(find.text('Base URL is required'), findsOneWidget);
     });
 
-    testWidgets('toggles API token visibility when visibility icon is pressed', (tester) async {
-      final repo = _InMemorySettingsRepository(
-        const Settings(apiToken: 'secret-auth-token'),
-      );
+    testWidgets(
+      'toggles API token visibility when visibility icon is pressed',
+      (tester) async {
+        _usePhoneViewport(tester);
+        final repo = _InMemorySettingsRepository(
+          const Settings(apiToken: 'secret-auth-token'),
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
-          ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(),
+        await tester.pumpWidget(_host(repo));
+        await tester.pumpAndSettle();
+        await _openCategory(tester, 'daemon');
+
+        // Initially obscureText is true
+        final tokenFieldFinder = find.byKey(
+          const Key('settings_api_token_field'),
+        );
+        expect(tokenFieldFinder, findsOneWidget);
+        final editableTextInitial = tester.widget<EditableText>(
+          find.descendant(
+            of: tokenFieldFinder,
+            matching: find.byType(EditableText),
           ),
-        ),
-      );
+        );
+        expect(editableTextInitial.obscureText, isTrue);
 
-      await tester.pumpAndSettle();
+        // Tap toggle visibility button
+        await tester.tap(
+          find.byKey(const Key('settings_toggle_token_visibility')),
+        );
+        await tester.pumpAndSettle();
 
-      // Initially obscureText is true
-      final tokenFieldFinder = find.byKey(const Key('settings_api_token_field'));
-      expect(tokenFieldFinder, findsOneWidget);
-      final editableTextInitial = tester.widget<EditableText>(
-        find.descendant(of: tokenFieldFinder, matching: find.byType(EditableText)),
-      );
-      expect(editableTextInitial.obscureText, isTrue);
+        final editableTextRevealed = tester.widget<EditableText>(
+          find.descendant(
+            of: tokenFieldFinder,
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editableTextRevealed.obscureText, isFalse);
+      },
+    );
 
-      // Tap toggle visibility button
-      await tester.tap(find.byKey(const Key('settings_toggle_token_visibility')));
-      await tester.pumpAndSettle();
-
-      final editableTextRevealed = tester.widget<EditableText>(
-        find.descendant(of: tokenFieldFinder, matching: find.byType(EditableText)),
-      );
-      expect(editableTextRevealed.obscureText, isFalse);
-    });
-
-    testWidgets('tests connection successfully and displays success feedback banner and snackbar', (tester) async {
+    testWidgets('tests connection successfully and displays success feedback', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository();
 
       await tester.pumpWidget(
-        ProviderScope(
+        _host(
+          repo,
           overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            healthCheckerProvider.overrideWithValue(_FakeHealthChecker(healthy: true)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+            healthCheckerProvider.overrideWithValue(
+              _FakeHealthChecker(healthy: true),
+            ),
           ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(),
-          ),
         ),
       );
+      await tester.pumpAndSettle();
+      await _openCategory(tester, 'daemon');
 
+      await tester.tap(
+        find.byKey(const Key('settings_test_connection_button')),
+      );
       await tester.pumpAndSettle();
 
-      // Tap Test Connection
-      await tester.tap(find.byKey(const Key('settings_test_connection_button')));
-      await tester.pumpAndSettle();
-
-      // Verify success feedback banner and snackbar
-      expect(find.byKey(const Key('connection_test_success_banner')), findsOneWidget);
+      expect(
+        find.byKey(const Key('connection_test_success_banner')),
+        findsOneWidget,
+      );
       expect(find.text('Daemon is reachable (HTTP 200 OK)'), findsWidgets);
     });
 
-    testWidgets('tests connection failure and displays error feedback banner and snackbar', (tester) async {
+    testWidgets('tests connection failure and displays error feedback', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository();
 
       await tester.pumpWidget(
-        ProviderScope(
+        _host(
+          repo,
           overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            healthCheckerProvider.overrideWithValue(_FakeHealthChecker(healthy: false)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(false)),
+            healthCheckerProvider.overrideWithValue(
+              _FakeHealthChecker(healthy: false),
+            ),
           ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(),
-          ),
         ),
       );
-
       await tester.pumpAndSettle();
+      await _openCategory(tester, 'daemon');
 
-      // Tap Test Connection
-      await tester.tap(find.byKey(const Key('settings_test_connection_button')));
-      await tester.pumpAndSettle();
-
-      // Verify error feedback banner and snackbar
-      expect(find.byKey(const Key('connection_test_error_banner')), findsOneWidget);
-      expect(find.text('Connection failed: unable to reach daemon'), findsWidgets);
-    });
-
-    testWidgets('saves updated settings with confirmation when changing host, and displays snackbar', (tester) async {
-      final repo = _InMemorySettingsRepository();
-      late SettingsNotifier notifier;
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) {
-              notifier = SettingsNotifier(repo);
-              return notifier;
-            }),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
-          ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(),
-          ),
-        ),
+      await tester.tap(
+        find.byKey(const Key('settings_test_connection_button')),
       );
-
       await tester.pumpAndSettle();
 
-      // Enter new Base URL pointing to a remote host
-      final baseUrlField = find.byKey(const Key('settings_base_url_field'));
-      await tester.enterText(baseUrlField, 'http://192.168.1.100:2123');
-
-      // Enter new API Token
-      final tokenField = find.byKey(const Key('settings_api_token_field'));
-      await tester.enterText(tokenField, 'secure_bearer_token_999');
-
-      // Enter new Workspace
-      final workspaceField = find.byKey(const Key('settings_workspace_field'));
-      await tester.enterText(workspaceField, 'ws_production_backend');
-
-      await tester.pump();
-
-      // Tap Save Changes
-      final saveButtonFinder = find.byKey(const Key('settings_save_button'));
-      await tester.ensureVisible(saveButtonFinder);
-      await tester.pumpAndSettle();
-      await tester.tap(saveButtonFinder);
-      await tester.pumpAndSettle();
-
-      // Confirmation dialog should appear because host changed to an external host
-      expect(find.byKey(const Key('confirm_url_change_dialog')), findsOneWidget);
-      expect(find.text('Change Daemon URL?'), findsOneWidget);
-
-      // Tap Confirm
-      await tester.tap(find.byKey(const Key('confirm_url_change_button')));
-      await tester.pumpAndSettle();
-
-      // Verify state was saved to provider
-      expect(notifier.state.baseUrl, 'http://192.168.1.100:2123');
-      expect(notifier.state.apiToken, 'secure_bearer_token_999');
-      expect(notifier.state.activeWorkspaceId, 'ws_production_backend');
-
-      // Verify snackbar is displayed
-      expect(find.text('Settings saved successfully'), findsOneWidget);
+      expect(
+        find.byKey(const Key('connection_test_error_banner')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Connection failed: unable to reach the daemon'),
+        findsWidgets,
+      );
     });
 
-    testWidgets('cancels destructive reset defaults when safe default cancel is chosen', (tester) async {
+    testWidgets(
+      'saves updated settings with confirmation when changing host, and displays snackbar',
+      (tester) async {
+        _usePhoneViewport(tester);
+        final repo = _InMemorySettingsRepository();
+        late SettingsNotifier notifier;
+
+        await tester.pumpWidget(
+          _host(
+            repo,
+            overrides: [
+              settingsProvider.overrideWith((ref) {
+                notifier = SettingsNotifier(repo);
+                return notifier;
+              }),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _openCategory(tester, 'daemon');
+
+        // Enter new Base URL pointing to a remote host
+        final baseUrlField = find.byKey(const Key('settings_base_url_field'));
+        await tester.enterText(baseUrlField, 'http://192.168.1.100:2123');
+
+        // Enter new API Token
+        final tokenField = find.byKey(const Key('settings_api_token_field'));
+        await tester.enterText(tokenField, 'secure_bearer_token_999');
+
+        // Enter new Workspace
+        final workspaceField = find.byKey(
+          const Key('settings_workspace_field'),
+        );
+        await tester.enterText(workspaceField, 'ws_production_backend');
+
+        await tester.pump();
+
+        // Tap Save changes
+        final saveButtonFinder = find.byKey(const Key('settings_save_button'));
+        await tester.ensureVisible(saveButtonFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(saveButtonFinder);
+        await tester.pumpAndSettle();
+
+        // Confirmation dialog should appear because host changed to an external host
+        expect(
+          find.byKey(const Key('confirm_url_change_dialog')),
+          findsOneWidget,
+        );
+        expect(find.text('Change daemon URL?'), findsOneWidget);
+
+        // Tap Confirm
+        await tester.tap(find.byKey(const Key('confirm_url_change_button')));
+        await tester.pumpAndSettle();
+
+        // Verify state was saved to provider
+        expect(notifier.state.baseUrl, 'http://192.168.1.100:2123');
+        expect(notifier.state.apiToken, 'secure_bearer_token_999');
+        expect(notifier.state.activeWorkspaceId, 'ws_production_backend');
+
+        // Verify snackbar is displayed
+        expect(find.text('Settings saved'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'cancels destructive reset defaults when safe default is chosen',
+      (tester) async {
+        _usePhoneViewport(tester);
+        final repo = _InMemorySettingsRepository(
+          const Settings(
+            baseUrl: 'http://custom-host:9999',
+            apiToken: 'custom-token',
+            activeWorkspaceId: 'custom-ws',
+          ),
+        );
+        late SettingsNotifier notifier;
+
+        await tester.pumpWidget(
+          _host(
+            repo,
+            overrides: [
+              settingsProvider.overrideWith((ref) {
+                notifier = SettingsNotifier(repo);
+                return notifier;
+              }),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _openCategory(tester, 'daemon');
+
+        final resetButtonFinder = find.byKey(
+          const Key('settings_reset_button'),
+        );
+        await tester.ensureVisible(resetButtonFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(resetButtonFinder);
+        await tester.pumpAndSettle();
+
+        // Confirmation dialog must appear
+        expect(
+          find.byKey(const Key('confirm_reset_defaults_dialog')),
+          findsOneWidget,
+        );
+        expect(find.text('Reset settings to defaults?'), findsOneWidget);
+
+        // Tap Cancel (safe default)
+        await tester.tap(find.byKey(const Key('cancel_reset_defaults_button')));
+        await tester.pumpAndSettle();
+
+        // Verify settings were NOT reset
+        expect(notifier.state.baseUrl, 'http://custom-host:9999');
+        expect(notifier.state.apiToken, 'custom-token');
+        expect(find.text('http://custom-host:9999'), findsOneWidget);
+      },
+    );
+
+    testWidgets('confirms destructive reset defaults with danger action', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository(
         const Settings(
           baseUrl: 'http://custom-host:9999',
           apiToken: 'custom-token',
           activeWorkspaceId: 'custom-ws',
+          themeMode: ThemeMode.light,
+          languageCode: 'en',
         ),
       );
       late SettingsNotifier notifier;
 
       await tester.pumpWidget(
-        ProviderScope(
+        _host(
+          repo,
+          theme: CompozyTheme.lightTheme,
           overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
             settingsProvider.overrideWith((ref) {
               notifier = SettingsNotifier(repo);
               return notifier;
             }),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
           ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(),
-          ),
         ),
       );
-
       await tester.pumpAndSettle();
+      await _openCategory(tester, 'daemon');
 
-      // Tap Reset Defaults
       final resetButtonFinder = find.byKey(const Key('settings_reset_button'));
       await tester.ensureVisible(resetButtonFinder);
       await tester.pumpAndSettle();
       await tester.tap(resetButtonFinder);
       await tester.pumpAndSettle();
 
-      // Confirmation dialog must appear
-      expect(find.byKey(const Key('confirm_reset_defaults_dialog')), findsOneWidget);
-      expect(find.text('Reset Settings to Defaults?'), findsOneWidget);
-
-      // Tap Cancel (safe default)
-      await tester.tap(find.byKey(const Key('cancel_reset_defaults_button')));
-      await tester.pumpAndSettle();
-
-      // Verify settings were NOT reset
-      expect(notifier.state.baseUrl, 'http://custom-host:9999');
-      expect(notifier.state.apiToken, 'custom-token');
-      expect(find.text('http://custom-host:9999'), findsOneWidget);
-    });
-
-    testWidgets('confirms destructive reset defaults with danger action', (tester) async {
-      final repo = _InMemorySettingsRepository(
-        const Settings(
-          baseUrl: 'http://custom-host:9999',
-          apiToken: 'custom-token',
-          activeWorkspaceId: 'custom-ws',
-        ),
+      expect(
+        find.byKey(const Key('confirm_reset_defaults_dialog')),
+        findsOneWidget,
       );
-      late SettingsNotifier notifier;
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) {
-              notifier = SettingsNotifier(repo);
-              return notifier;
-            }),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
-          ],
-          child: MaterialApp(
-            theme: CompozyTheme.lightTheme,
-            home: const SettingsScreen(),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      // Tap Reset Defaults
-      final resetButtonFinder = find.byKey(const Key('settings_reset_button'));
-      await tester.ensureVisible(resetButtonFinder);
-      await tester.pumpAndSettle();
-      await tester.tap(resetButtonFinder);
-      await tester.pumpAndSettle();
-
-      // Confirmation dialog must appear
-      expect(find.byKey(const Key('confirm_reset_defaults_dialog')), findsOneWidget);
 
       // Tap Confirm Reset (danger action)
       await tester.tap(find.byKey(const Key('confirm_reset_defaults_button')));
       await tester.pumpAndSettle();
 
-      // Verify defaults restored
+      // Verify daemon defaults restored
       expect(notifier.state.baseUrl, 'http://localhost:2123');
       expect(notifier.state.apiToken, isNull);
       expect(notifier.state.activeWorkspaceId, isNull);
+      // Appearance and language are separate categories and stay untouched.
+      expect(notifier.state.themeMode, ThemeMode.light);
+      expect(notifier.state.languageCode, 'en');
 
-      // Verify text fields updated and snackbar displayed
       expect(find.text('http://localhost:2123'), findsOneWidget);
       expect(find.text('Settings reset to defaults'), findsOneWidget);
     });
 
-    testWidgets('shows loopback helper on Android with effective URL, and disappears on non-loopback', (tester) async {
+    testWidgets(
+      'shows loopback helper on Android with effective URL, and disappears on non-loopback',
+      (tester) async {
+        _usePhoneViewport(tester);
+        final repo = _InMemorySettingsRepository(
+          const Settings(baseUrl: 'http://localhost:2123'),
+        );
+
+        await tester.pumpWidget(_host(repo, isAndroid: true));
+        await tester.pumpAndSettle();
+        await _openCategory(tester, 'daemon');
+
+        // Loopback helper is visible on Android with localhost
+        expect(
+          find.byKey(const Key('settings_loopback_helper')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('localhost refers to the device itself'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('settings_effective_url_text')),
+          findsOneWidget,
+        );
+        expect(find.text('http://10.0.2.2:2123'), findsOneWidget);
+
+        // Enter non-loopback custom IP
+        final baseUrlField = find.byKey(const Key('settings_base_url_field'));
+        await tester.enterText(baseUrlField, 'http://192.168.1.120:2123');
+        await tester.pumpAndSettle();
+
+        // Loopback helper should disappear
+        expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
+
+        // Enter emulator gateway 10.0.2.2 (already the phone-to-host gateway)
+        await tester.enterText(baseUrlField, 'http://10.0.2.2:2123');
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
+
+        // Enter 127.0.0.1 (loopback) again
+        await tester.enterText(baseUrlField, 'http://127.0.0.1:8080');
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('settings_loopback_helper')),
+          findsOneWidget,
+        );
+        expect(find.text('http://10.0.2.2:8080'), findsOneWidget);
+      },
+    );
+
+    testWidgets('does not show loopback helper when not running on Android', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
+      final repo = _InMemorySettingsRepository(
+        const Settings(baseUrl: 'http://localhost:2123'),
+      );
+
+      await tester.pumpWidget(_host(repo, isAndroid: false));
+      await tester.pumpAndSettle();
+      await _openCategory(tester, 'daemon');
+
+      expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
+    });
+
+    testWidgets('test connection works on Android with custom checker', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository(
         const Settings(baseUrl: 'http://localhost:2123'),
       );
 
       await tester.pumpWidget(
-        ProviderScope(
+        _host(
+          repo,
+          isAndroid: true,
           overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+            healthCheckerProvider.overrideWithValue(
+              _FakeHealthChecker(healthy: true),
+            ),
           ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(isAndroid: true),
-          ),
         ),
       );
+      await tester.pumpAndSettle();
+      await _openCategory(tester, 'daemon');
 
+      await tester.tap(
+        find.byKey(const Key('settings_test_connection_button')),
+      );
       await tester.pumpAndSettle();
 
-      // Loopback helper is visible on Android with localhost
-      expect(find.byKey(const Key('settings_loopback_helper')), findsOneWidget);
       expect(
-        find.textContaining('localhost means the phone itself'),
+        find.byKey(const Key('connection_test_success_banner')),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('settings_effective_url_text')), findsOneWidget);
-      expect(find.text('http://10.0.2.2:2123'), findsOneWidget);
-
-      // Enter non-loopback custom IP
-      final baseUrlField = find.byKey(const Key('settings_base_url_field'));
-      await tester.enterText(baseUrlField, 'http://192.168.1.120:2123');
-      await tester.pumpAndSettle();
-
-      // Loopback helper should disappear
-      expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
-
-      // Enter emulator gateway 10.0.2.2 (which is already the phone-to-host gateway, not loopback)
-      await tester.enterText(baseUrlField, 'http://10.0.2.2:2123');
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
-
-      // Enter 127.0.0.1 (loopback) again
-      await tester.enterText(baseUrlField, 'http://127.0.0.1:8080');
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('settings_loopback_helper')), findsOneWidget);
-      expect(find.text('http://10.0.2.2:8080'), findsOneWidget);
-    });
-
-    testWidgets('does not show loopback helper when not running on Android', (tester) async {
-      final repo = _InMemorySettingsRepository(
-        const Settings(baseUrl: 'http://localhost:2123'),
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
-          ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(isAndroid: false),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
-    });
-
-    testWidgets('test connection works on Android with custom checker', (tester) async {
-      final repo = _InMemorySettingsRepository(
-        const Settings(baseUrl: 'http://localhost:2123'),
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            healthCheckerProvider.overrideWithValue(_FakeHealthChecker(healthy: true)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
-          ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(isAndroid: true),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('settings_test_connection_button')));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('connection_test_success_banner')), findsOneWidget);
       expect(find.text('Daemon is reachable (HTTP 200 OK)'), findsWidgets);
     });
 
-    testWidgets('renders About footer with app version and beta stage', (tester) async {
+    testWidgets('about subpage shows app version and beta stage', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            settingsRepositoryProvider.overrideWithValue(repo),
-            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
-            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
-          ],
-          child: MaterialApp(
-            theme: CompozyTheme.darkTheme,
-            home: const SettingsScreen(),
-          ),
-        ),
-      );
-
+      await tester.pumpWidget(_host(repo));
       await tester.pumpAndSettle();
+      await _openCategory(tester, 'about');
 
       final aboutFinder = find.byKey(const Key('settings_about_version'));
-      await tester.ensureVisible(aboutFinder);
-      await tester.pumpAndSettle();
-
-      expect(find.text('About'), findsOneWidget);
       expect(aboutFinder, findsOneWidget);
       final aboutText = tester.widget<Text>(aboutFinder).data;
       expect(aboutText, contains('v0.2.0'));

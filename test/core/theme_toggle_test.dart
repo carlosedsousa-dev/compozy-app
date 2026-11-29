@@ -136,8 +136,12 @@ void main() {
 
       await tester.pumpAndSettle();
 
+      // The theme selector lives on the Appearance subpage.
+      await tester.tap(find.byKey(const Key('settings_category_appearance')));
+      await tester.pumpAndSettle();
+
       expect(find.byKey(const Key('settings_theme_mode_toggle')), findsOneWidget);
-      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(find.text('Theme'), findsOneWidget);
 
       await tester.ensureVisible(find.byKey(const Key('theme_option_light')));
       await tester.pumpAndSettle();

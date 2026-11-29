@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file following [K
 - Single connection status affordance in the shell header: the compact pill opens one modal (bottom sheet on phones, dialog from 600dp) with status, base URL, workspace, last error, retry, settings and disconnect.
 - Workspace-scoped session and loop support for the daemon 0.8.0 API, including `exhausted` and `stalled` loop outcomes in the catalog and automation history.
 - Animated tab transitions between Sessions, Agents, Loops and Automations.
+- Settings reorganized as a category index — Daemon, Appearance, Language, Onboarding and About — with each category on its own subpage, fully bilingual copy across the area, workspace selection from the daemon-reported catalog, and an About page with version, MIT license and repository link.
 
 ### Removed
 

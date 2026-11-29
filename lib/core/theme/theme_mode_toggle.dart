@@ -4,6 +4,24 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/settings_repository.dart';
 import 'compozy_theme.dart';
 
+/// Localized labels for the three theme mode options.
+///
+/// Defaults to the English strings so existing call sites keep rendering the
+/// same text.
+class ThemeModeLabels {
+  final String dark;
+  final String light;
+  final String system;
+
+  const ThemeModeLabels({
+    this.dark = 'Dark',
+    this.light = 'Light',
+    this.system = 'System',
+  });
+
+  static const ThemeModeLabels english = ThemeModeLabels();
+}
+
 /// Interactive toggle allowing users to switch between Compozy Dark Mode,
 /// Light Mode, or System preference.
 ///
@@ -12,21 +30,25 @@ import 'compozy_theme.dart';
 class ThemeModeToggle extends ConsumerWidget {
   final bool isSegmented;
   final ValueChanged<ThemeMode>? onThemeChanged;
+  final ThemeModeLabels labels;
 
   const ThemeModeToggle({
     super.key,
     this.isSegmented = false,
     this.onThemeChanged,
+    this.labels = ThemeModeLabels.english,
   });
 
   const ThemeModeToggle.compact({
     super.key,
     this.onThemeChanged,
+    this.labels = ThemeModeLabels.english,
   }) : isSegmented = false;
 
   const ThemeModeToggle.segmented({
     super.key,
     this.onThemeChanged,
+    this.labels = ThemeModeLabels.english,
   }) : isSegmented = true;
 
   @override
@@ -90,9 +112,9 @@ class ThemeModeToggle extends ConsumerWidget {
     final borderColor = palette.line;
 
     final options = [
-      (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined, const Key('theme_option_dark')),
-      (ThemeMode.light, 'Light', Icons.light_mode_outlined, const Key('theme_option_light')),
-      (ThemeMode.system, 'System', Icons.brightness_auto_outlined, const Key('theme_option_system')),
+      (ThemeMode.dark, labels.dark, Icons.dark_mode_outlined, const Key('theme_option_dark')),
+      (ThemeMode.light, labels.light, Icons.light_mode_outlined, const Key('theme_option_light')),
+      (ThemeMode.system, labels.system, Icons.brightness_auto_outlined, const Key('theme_option_system')),
     ];
 
     return Container(
@@ -125,24 +147,34 @@ class ThemeModeToggle extends ConsumerWidget {
                   constraints: const BoxConstraints(minHeight: 48),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          icon,
-                          size: 15,
-                          color: isSelected ? activeFg : inactiveFg,
+                    // Localized labels are longer than the English defaults, so
+                    // scale the icon + label pair down instead of overflowing.
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              icon,
+                              size: 15,
+                              color: isSelected ? activeFg : inactiveFg,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              label,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                color: isSelected ? activeFg : inactiveFg,
+                                fontSize: 12,
+                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          label,
-                          style: TextStyle(
-                            color: isSelected ? activeFg : inactiveFg,
-                            fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:compozy_app/core/i18n/app_strings.dart';
+import 'package:compozy_app/core/presentation/workspace_catalog.dart';
 import 'package:compozy_app/core/settings/settings.dart';
 import 'package:compozy_app/core/settings/settings_repository.dart';
 import 'package:compozy_app/core/theme/compozy_theme.dart';
@@ -39,6 +40,7 @@ Widget _host(_InMemorySettingsRepository repository, {Locale? locale}) {
     overrides: [
       settingsRepositoryProvider.overrideWithValue(repository),
       settingsProvider.overrideWith((ref) => SettingsNotifier(repository)),
+      workspaceCatalogProvider.overrideWith((ref) async => const []),
     ],
     child: MaterialApp(
       theme: CompozyTheme.darkTheme,
@@ -61,6 +63,10 @@ Future<void> _tapRow(WidgetTester tester, Key key) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _openCategory(WidgetTester tester, String id) {
+  return _tapRow(tester, Key('settings_category_$id'));
+}
+
 void main() {
   testWidgets('language rows default to system follow and persist the choice', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
@@ -72,6 +78,8 @@ void main() {
 
     await tester.pumpWidget(_host(repository));
     await tester.pumpAndSettle();
+
+    await _openCategory(tester, 'language');
 
     expect(find.byKey(const Key('settings_language_selector')), findsOneWidget);
     expect(find.text('Language'), findsOneWidget);
@@ -100,6 +108,7 @@ void main() {
     await tester.pumpWidget(_host(repository));
     await tester.pumpAndSettle();
 
+    await _openCategory(tester, 'onboarding');
     await _tapRow(tester, const Key('settings_replay_onboarding_button'));
 
     expect(find.byType(OnboardingScreen), findsOneWidget);
@@ -109,6 +118,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OnboardingScreen), findsNothing);
+    // Back on the onboarding category, then back on the index.
+    expect(
+      find.byKey(const Key('settings_replay_onboarding_button')),
+      findsOneWidget,
+    );
+
+    await _tapRow(tester, const Key('settings_subpage_back_button'));
+
     expect(find.byKey(const Key('settings_screen')), findsOneWidget);
     // Replaying never clears the persisted flag.
     expect(repository.cachedSettings?.hasSeenOnboarding, isTrue);
@@ -125,8 +142,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _openCategory(tester, 'language');
+
     expect(find.text('Idioma'), findsOneWidget);
     expect(find.text('Sistema'), findsOneWidget);
+    expect(find.text('Português (Brasil)'), findsOneWidget);
+
+    await _tapRow(tester, const Key('settings_subpage_back_button'));
+    await _openCategory(tester, 'onboarding');
+
     expect(find.text('Rever introdução'), findsOneWidget);
   });
 }

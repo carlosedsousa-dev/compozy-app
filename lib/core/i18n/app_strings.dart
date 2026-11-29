@@ -104,6 +104,65 @@ enum AppStringKey {
   onboardingPage3Note,
   onboardingPageSemantics,
   onboardingSkipSemantics,
+  settingsBack,
+  settingsIndexSubtitle,
+  settingsOpenCategory,
+  settingsCategoryDaemon,
+  settingsCategoryDaemonDetail,
+  settingsCategoryAppearanceDetail,
+  settingsCategoryLanguageDetail,
+  settingsCategoryAbout,
+  settingsCategoryAboutDetail,
+  settingsDaemonSubtitle,
+  settingsConnectionSection,
+  settingsBaseUrlHint,
+  settingsBaseUrlHelp,
+  settingsBaseUrlRequired,
+  settingsBaseUrlInvalid,
+  settingsBaseUrlScheme,
+  settingsBaseUrlHost,
+  settingsEffectiveUrl,
+  settingsTesting,
+  settingsTestingConnectivity,
+  settingsConnectionReachable,
+  settingsConnectionFailed,
+  settingsConnectionFailedDetail,
+  settingsAuthSection,
+  settingsApiTokenLabel,
+  settingsApiTokenHint,
+  settingsApiTokenHelp,
+  settingsShowToken,
+  settingsHideToken,
+  settingsWorkspaceLabel,
+  settingsWorkspaceIdLabel,
+  settingsWorkspaceHint,
+  settingsWorkspaceHelp,
+  settingsWorkspaceAvailable,
+  settingsWorkspaceUnavailable,
+  settingsWorkspaceNone,
+  settingsSave,
+  settingsSaved,
+  settingsReset,
+  settingsResetTitle,
+  settingsResetBody,
+  settingsResetDone,
+  settingsChangeUrlTitle,
+  settingsChangeUrlBody,
+  settingsChangeUrlConfirm,
+  settingsAppearanceSubtitle,
+  settingsThemeSection,
+  settingsThemeHelp,
+  themeDark,
+  themeLight,
+  themeSystem,
+  settingsAboutSubtitle,
+  settingsAboutVersion,
+  settingsAboutLicense,
+  settingsAboutLicenseNote,
+  settingsAboutRepository,
+  settingsAboutCopyLink,
+  settingsAboutLinkCopied,
+  settingsAboutDaemonVersion,
 }
 
 /// Typed string table. Call sites read getters (`context.strings.navSessions`),
@@ -443,6 +502,222 @@ abstract class AppStrings {
   String get onboardingSkipSemantics =>
       resolve(AppStringKey.onboardingSkipSemantics);
 
+  /// settingsBack
+  String get settingsBack => resolve(AppStringKey.settingsBack);
+
+  /// settingsIndexSubtitle
+  String get settingsIndexSubtitle =>
+      resolve(AppStringKey.settingsIndexSubtitle);
+
+  /// settingsOpenCategory
+  String settingsOpenCategory(String title) =>
+      _fill(resolve(AppStringKey.settingsOpenCategory), {'title': title});
+
+  /// settingsCategoryDaemon
+  String get settingsCategoryDaemon =>
+      resolve(AppStringKey.settingsCategoryDaemon);
+
+  /// settingsCategoryDaemonDetail
+  String get settingsCategoryDaemonDetail =>
+      resolve(AppStringKey.settingsCategoryDaemonDetail);
+
+  /// settingsCategoryAppearanceDetail
+  String get settingsCategoryAppearanceDetail =>
+      resolve(AppStringKey.settingsCategoryAppearanceDetail);
+
+  /// settingsCategoryLanguageDetail
+  String get settingsCategoryLanguageDetail =>
+      resolve(AppStringKey.settingsCategoryLanguageDetail);
+
+  /// settingsCategoryAbout
+  String get settingsCategoryAbout =>
+      resolve(AppStringKey.settingsCategoryAbout);
+
+  /// settingsCategoryAboutDetail
+  String get settingsCategoryAboutDetail =>
+      resolve(AppStringKey.settingsCategoryAboutDetail);
+
+  /// settingsDaemonSubtitle
+  String get settingsDaemonSubtitle =>
+      resolve(AppStringKey.settingsDaemonSubtitle);
+
+  /// settingsConnectionSection
+  String get settingsConnectionSection =>
+      resolve(AppStringKey.settingsConnectionSection);
+
+  /// settingsBaseUrlHint
+  String get settingsBaseUrlHint => resolve(AppStringKey.settingsBaseUrlHint);
+
+  /// settingsBaseUrlHelp
+  String get settingsBaseUrlHelp => resolve(AppStringKey.settingsBaseUrlHelp);
+
+  /// settingsBaseUrlRequired
+  String get settingsBaseUrlRequired =>
+      resolve(AppStringKey.settingsBaseUrlRequired);
+
+  /// settingsBaseUrlInvalid
+  String get settingsBaseUrlInvalid =>
+      resolve(AppStringKey.settingsBaseUrlInvalid);
+
+  /// settingsBaseUrlScheme
+  String get settingsBaseUrlScheme =>
+      resolve(AppStringKey.settingsBaseUrlScheme);
+
+  /// settingsBaseUrlHost
+  String get settingsBaseUrlHost => resolve(AppStringKey.settingsBaseUrlHost);
+
+  /// settingsEffectiveUrl
+  String get settingsEffectiveUrl => resolve(AppStringKey.settingsEffectiveUrl);
+
+  /// settingsTesting
+  String get settingsTesting => resolve(AppStringKey.settingsTesting);
+
+  /// settingsTestingConnectivity
+  String get settingsTestingConnectivity =>
+      resolve(AppStringKey.settingsTestingConnectivity);
+
+  /// settingsConnectionReachable
+  String get settingsConnectionReachable =>
+      resolve(AppStringKey.settingsConnectionReachable);
+
+  /// settingsConnectionFailed
+  String get settingsConnectionFailed =>
+      resolve(AppStringKey.settingsConnectionFailed);
+
+  /// settingsConnectionFailedDetail
+  String settingsConnectionFailedDetail(String error) => _fill(
+    resolve(AppStringKey.settingsConnectionFailedDetail),
+    {'error': error},
+  );
+
+  /// settingsAuthSection
+  String get settingsAuthSection => resolve(AppStringKey.settingsAuthSection);
+
+  /// settingsApiTokenLabel
+  String get settingsApiTokenLabel =>
+      resolve(AppStringKey.settingsApiTokenLabel);
+
+  /// settingsApiTokenHint
+  String get settingsApiTokenHint => resolve(AppStringKey.settingsApiTokenHint);
+
+  /// settingsApiTokenHelp
+  String get settingsApiTokenHelp => resolve(AppStringKey.settingsApiTokenHelp);
+
+  /// settingsShowToken
+  String get settingsShowToken => resolve(AppStringKey.settingsShowToken);
+
+  /// settingsHideToken
+  String get settingsHideToken => resolve(AppStringKey.settingsHideToken);
+
+  /// settingsWorkspaceLabel
+  String get settingsWorkspaceLabel =>
+      resolve(AppStringKey.settingsWorkspaceLabel);
+
+  /// settingsWorkspaceIdLabel
+  String get settingsWorkspaceIdLabel =>
+      resolve(AppStringKey.settingsWorkspaceIdLabel);
+
+  /// settingsWorkspaceHint
+  String get settingsWorkspaceHint =>
+      resolve(AppStringKey.settingsWorkspaceHint);
+
+  /// settingsWorkspaceHelp
+  String get settingsWorkspaceHelp =>
+      resolve(AppStringKey.settingsWorkspaceHelp);
+
+  /// settingsWorkspaceAvailable
+  String get settingsWorkspaceAvailable =>
+      resolve(AppStringKey.settingsWorkspaceAvailable);
+
+  /// settingsWorkspaceUnavailable
+  String get settingsWorkspaceUnavailable =>
+      resolve(AppStringKey.settingsWorkspaceUnavailable);
+
+  /// settingsWorkspaceNone
+  String get settingsWorkspaceNone =>
+      resolve(AppStringKey.settingsWorkspaceNone);
+
+  /// settingsSave
+  String get settingsSave => resolve(AppStringKey.settingsSave);
+
+  /// settingsSaved
+  String get settingsSaved => resolve(AppStringKey.settingsSaved);
+
+  /// settingsReset
+  String get settingsReset => resolve(AppStringKey.settingsReset);
+
+  /// settingsResetTitle
+  String get settingsResetTitle => resolve(AppStringKey.settingsResetTitle);
+
+  /// settingsResetBody
+  String get settingsResetBody => resolve(AppStringKey.settingsResetBody);
+
+  /// settingsResetDone
+  String get settingsResetDone => resolve(AppStringKey.settingsResetDone);
+
+  /// settingsChangeUrlTitle
+  String get settingsChangeUrlTitle =>
+      resolve(AppStringKey.settingsChangeUrlTitle);
+
+  /// settingsChangeUrlBody
+  String settingsChangeUrlBody(String oldUrl, String newUrl) => _fill(
+    resolve(AppStringKey.settingsChangeUrlBody),
+    {'old': oldUrl, 'new': newUrl},
+  );
+
+  /// settingsChangeUrlConfirm
+  String get settingsChangeUrlConfirm =>
+      resolve(AppStringKey.settingsChangeUrlConfirm);
+
+  /// settingsAppearanceSubtitle
+  String get settingsAppearanceSubtitle =>
+      resolve(AppStringKey.settingsAppearanceSubtitle);
+
+  /// settingsThemeSection
+  String get settingsThemeSection => resolve(AppStringKey.settingsThemeSection);
+
+  /// settingsThemeHelp
+  String get settingsThemeHelp => resolve(AppStringKey.settingsThemeHelp);
+
+  /// themeDark
+  String get themeDark => resolve(AppStringKey.themeDark);
+
+  /// themeLight
+  String get themeLight => resolve(AppStringKey.themeLight);
+
+  /// themeSystem
+  String get themeSystem => resolve(AppStringKey.themeSystem);
+
+  /// settingsAboutSubtitle
+  String get settingsAboutSubtitle =>
+      resolve(AppStringKey.settingsAboutSubtitle);
+
+  /// settingsAboutVersion
+  String get settingsAboutVersion => resolve(AppStringKey.settingsAboutVersion);
+
+  /// settingsAboutLicense
+  String get settingsAboutLicense => resolve(AppStringKey.settingsAboutLicense);
+
+  /// settingsAboutLicenseNote
+  String get settingsAboutLicenseNote =>
+      resolve(AppStringKey.settingsAboutLicenseNote);
+
+  /// settingsAboutRepository
+  String get settingsAboutRepository =>
+      resolve(AppStringKey.settingsAboutRepository);
+
+  /// settingsAboutCopyLink
+  String get settingsAboutCopyLink =>
+      resolve(AppStringKey.settingsAboutCopyLink);
+
+  /// settingsAboutLinkCopied
+  String get settingsAboutLinkCopied =>
+      resolve(AppStringKey.settingsAboutLinkCopied);
+
+  /// settingsAboutDaemonVersion
+  String get settingsAboutDaemonVersion =>
+      resolve(AppStringKey.settingsAboutDaemonVersion);
+
   static String _fill(String template, Map<String, String> values) {
     var result = template;
     values.forEach((key, value) {
@@ -568,6 +843,80 @@ class AppStringsEn extends AppStrings {
     AppStringKey.onboardingPage3Note => 'localhost is the machine itself. On an Android emulator, use 10.0.2.2 to reach the host machine.',
     AppStringKey.onboardingPageSemantics => 'Page {page} of {total}',
     AppStringKey.onboardingSkipSemantics => 'Skip onboarding',
+    AppStringKey.settingsBack => 'Back',
+    AppStringKey.settingsIndexSubtitle =>
+      'Daemon, appearance, language, onboarding and app information.',
+    AppStringKey.settingsOpenCategory => 'Open {title}',
+    AppStringKey.settingsCategoryDaemon => 'Daemon',
+    AppStringKey.settingsCategoryDaemonDetail =>
+      'Base URL, token, connection and workspace.',
+    AppStringKey.settingsCategoryAppearanceDetail =>
+      'Theme used across the app.',
+    AppStringKey.settingsCategoryLanguageDetail =>
+      'Language used by the interface.',
+    AppStringKey.settingsCategoryAbout => 'About',
+    AppStringKey.settingsCategoryAboutDetail =>
+      'Version, license and repository.',
+    AppStringKey.settingsDaemonSubtitle =>
+      'Connection, authentication and workspace for the local daemon.',
+    AppStringKey.settingsConnectionSection => 'Connection',
+    AppStringKey.settingsBaseUrlHint => 'e.g. http://localhost:2123',
+    AppStringKey.settingsBaseUrlHelp => 'Default is http://localhost:2123 (use 10.0.2.2 on the Android emulator).',
+    AppStringKey.settingsBaseUrlRequired => 'Base URL is required',
+    AppStringKey.settingsBaseUrlInvalid =>
+      'Enter a valid URL with scheme (e.g. http://localhost:2123)',
+    AppStringKey.settingsBaseUrlScheme =>
+      'The URL scheme must be http:// or https://',
+    AppStringKey.settingsBaseUrlHost => 'The URL must include a valid host',
+    AppStringKey.settingsEffectiveUrl => 'Effective URL:',
+    AppStringKey.settingsTesting => 'Testing…',
+    AppStringKey.settingsTestingConnectivity => 'Testing daemon connectivity…',
+    AppStringKey.settingsConnectionReachable =>
+      'Daemon is reachable (HTTP 200 OK)',
+    AppStringKey.settingsConnectionFailed =>
+      'Connection failed: unable to reach the daemon',
+    AppStringKey.settingsConnectionFailedDetail => 'Connection failed: {error}',
+    AppStringKey.settingsAuthSection => 'Authentication',
+    AppStringKey.settingsApiTokenLabel => 'API token',
+    AppStringKey.settingsApiTokenHint => 'Optional Bearer token',
+    AppStringKey.settingsApiTokenHelp =>
+      'Required only when the daemon enforces session or gateway token auth.',
+    AppStringKey.settingsShowToken => 'Show API token',
+    AppStringKey.settingsHideToken => 'Hide API token',
+    AppStringKey.settingsWorkspaceLabel => 'Active workspace',
+    AppStringKey.settingsWorkspaceIdLabel => 'Workspace id',
+    AppStringKey.settingsWorkspaceHint => 'Workspace id reported by the daemon',
+    AppStringKey.settingsWorkspaceHelp =>
+      'Default workspace context sent with session creation and loop runs.',
+    AppStringKey.settingsWorkspaceAvailable => 'Reported by the daemon',
+    AppStringKey.settingsWorkspaceUnavailable =>
+      'Could not load workspaces from the daemon.',
+    AppStringKey.settingsWorkspaceNone => 'No workspace',
+    AppStringKey.settingsSave => 'Save changes',
+    AppStringKey.settingsSaved => 'Settings saved',
+    AppStringKey.settingsReset => 'Reset to defaults',
+    AppStringKey.settingsResetTitle => 'Reset settings to defaults?',
+    AppStringKey.settingsResetBody => 'This resets the daemon Base URL and clears the API token and the active workspace. This cannot be undone.',
+    AppStringKey.settingsResetDone => 'Settings reset to defaults',
+    AppStringKey.settingsChangeUrlTitle => 'Change daemon URL?',
+    AppStringKey.settingsChangeUrlBody => 'Changing the daemon URL from "{old}" to "{new}" may disrupt active sessions and disconnect from the current daemon.',
+    AppStringKey.settingsChangeUrlConfirm => 'Change URL',
+    AppStringKey.settingsAppearanceSubtitle => 'Theme used by every screen.',
+    AppStringKey.settingsThemeSection => 'Theme',
+    AppStringKey.settingsThemeHelp =>
+      'Choose dark, light, or follow the system.',
+    AppStringKey.themeDark => 'Dark',
+    AppStringKey.themeLight => 'Light',
+    AppStringKey.themeSystem => 'System',
+    AppStringKey.settingsAboutSubtitle =>
+      'Version, license and repository of this client.',
+    AppStringKey.settingsAboutVersion => 'Version',
+    AppStringKey.settingsAboutLicense => 'License',
+    AppStringKey.settingsAboutLicenseNote => 'Released under the MIT license.',
+    AppStringKey.settingsAboutRepository => 'Repository',
+    AppStringKey.settingsAboutCopyLink => 'Copy repository link',
+    AppStringKey.settingsAboutLinkCopied => 'Repository link copied',
+    AppStringKey.settingsAboutDaemonVersion => 'Daemon version',
   };
 }
 
@@ -688,6 +1037,82 @@ class AppStringsPtBr extends AppStrings {
     AppStringKey.onboardingPage3Note => 'localhost é a própria máquina. Em emuladores Android, use 10.0.2.2 para alcançar o computador.',
     AppStringKey.onboardingPageSemantics => 'Página {page} de {total}',
     AppStringKey.onboardingSkipSemantics => 'Pular introdução',
+    AppStringKey.settingsBack => 'Voltar',
+    AppStringKey.settingsIndexSubtitle =>
+      'Daemon, aparência, idioma, introdução e informações do app.',
+    AppStringKey.settingsOpenCategory => 'Abrir {title}',
+    AppStringKey.settingsCategoryDaemon => 'Daemon',
+    AppStringKey.settingsCategoryDaemonDetail =>
+      'URL base, token, conexão e workspace.',
+    AppStringKey.settingsCategoryAppearanceDetail =>
+      'Tema usado em todo o app.',
+    AppStringKey.settingsCategoryLanguageDetail => 'Idioma usado na interface.',
+    AppStringKey.settingsCategoryAbout => 'Sobre',
+    AppStringKey.settingsCategoryAboutDetail =>
+      'Versão, licença e repositório.',
+    AppStringKey.settingsDaemonSubtitle =>
+      'Conexão, autenticação e workspace do daemon local.',
+    AppStringKey.settingsConnectionSection => 'Conexão',
+    AppStringKey.settingsBaseUrlHint => 'ex.: http://localhost:2123',
+    AppStringKey.settingsBaseUrlHelp =>
+      'O padrão é http://localhost:2123 (use 10.0.2.2 no emulador Android).',
+    AppStringKey.settingsBaseUrlRequired => 'A URL base é obrigatória',
+    AppStringKey.settingsBaseUrlInvalid =>
+      'Informe uma URL válida com esquema (ex.: http://localhost:2123)',
+    AppStringKey.settingsBaseUrlScheme =>
+      'O esquema da URL deve ser http:// ou https://',
+    AppStringKey.settingsBaseUrlHost => 'A URL precisa incluir um host válido',
+    AppStringKey.settingsEffectiveUrl => 'URL efetiva:',
+    AppStringKey.settingsTesting => 'Testando…',
+    AppStringKey.settingsTestingConnectivity =>
+      'Testando a conexão com o daemon…',
+    AppStringKey.settingsConnectionReachable =>
+      'Daemon acessível (HTTP 200 OK)',
+    AppStringKey.settingsConnectionFailed =>
+      'Falha na conexão: não foi possível alcançar o daemon',
+    AppStringKey.settingsConnectionFailedDetail => 'Falha na conexão: {error}',
+    AppStringKey.settingsAuthSection => 'Autenticação',
+    AppStringKey.settingsApiTokenLabel => 'Token da API',
+    AppStringKey.settingsApiTokenHint => 'Token Bearer opcional',
+    AppStringKey.settingsApiTokenHelp =>
+      'Necessário apenas quando o daemon exige token de sessão ou de gateway.',
+    AppStringKey.settingsShowToken => 'Mostrar token da API',
+    AppStringKey.settingsHideToken => 'Ocultar token da API',
+    AppStringKey.settingsWorkspaceLabel => 'Workspace ativo',
+    AppStringKey.settingsWorkspaceIdLabel => 'ID do workspace',
+    AppStringKey.settingsWorkspaceHint =>
+      'ID do workspace reportado pelo daemon',
+    AppStringKey.settingsWorkspaceHelp =>
+      'Workspace padrão enviado na criação de sessões e execuções de loops.',
+    AppStringKey.settingsWorkspaceAvailable => 'Reportados pelo daemon',
+    AppStringKey.settingsWorkspaceUnavailable =>
+      'Não foi possível carregar os workspaces do daemon.',
+    AppStringKey.settingsWorkspaceNone => 'Nenhum workspace',
+    AppStringKey.settingsSave => 'Salvar alterações',
+    AppStringKey.settingsSaved => 'Configurações salvas',
+    AppStringKey.settingsReset => 'Restaurar padrões',
+    AppStringKey.settingsResetTitle => 'Restaurar as configurações padrão?',
+    AppStringKey.settingsResetBody => 'Isso restaura a URL base do daemon e limpa o token da API e o workspace ativo. Não pode ser desfeito.',
+    AppStringKey.settingsResetDone => 'Configurações restauradas aos padrões',
+    AppStringKey.settingsChangeUrlTitle => 'Alterar a URL do daemon?',
+    AppStringKey.settingsChangeUrlBody => 'Alterar a URL do daemon de "{old}" para "{new}" pode interromper sessões ativas e desconectar do daemon atual.',
+    AppStringKey.settingsChangeUrlConfirm => 'Alterar URL',
+    AppStringKey.settingsAppearanceSubtitle => 'Tema usado em todas as telas.',
+    AppStringKey.settingsThemeSection => 'Tema',
+    AppStringKey.settingsThemeHelp =>
+      'Escolha escuro, claro ou siga o sistema.',
+    AppStringKey.themeDark => 'Escuro',
+    AppStringKey.themeLight => 'Claro',
+    AppStringKey.themeSystem => 'Sistema',
+    AppStringKey.settingsAboutSubtitle =>
+      'Versão, licença e repositório deste cliente.',
+    AppStringKey.settingsAboutVersion => 'Versão',
+    AppStringKey.settingsAboutLicense => 'Licença',
+    AppStringKey.settingsAboutLicenseNote => 'Distribuído sob a licença MIT.',
+    AppStringKey.settingsAboutRepository => 'Repositório',
+    AppStringKey.settingsAboutCopyLink => 'Copiar link do repositório',
+    AppStringKey.settingsAboutLinkCopied => 'Link do repositório copiado',
+    AppStringKey.settingsAboutDaemonVersion => 'Versão do daemon',
   };
 }
 

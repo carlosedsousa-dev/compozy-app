@@ -116,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace_menu_settings_button')));
     await tester.pumpAndSettle();
-    expect(find.text('Daemon Settings'), findsOneWidget);
+    expect(find.byKey(const Key('settings_category_daemon')), findsOneWidget);
   });
 
   testWidgets('AppNavigationShell renders desktop layout (>= 600dp) with NavigationRail', (tester) async {

@@ -243,7 +243,8 @@ void main() {
 
     expect(find.byKey(const Key('connection_modal')), findsNothing);
     expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.text('Daemon Settings'), findsOneWidget);
+    expect(find.byKey(const Key('settings_screen')), findsOneWidget);
+    expect(find.byKey(const Key('settings_category_daemon')), findsOneWidget);
   });
 
   testWidgets('Disconnect asks for confirmation and clears the confirmed flag',

@@ -17,7 +17,7 @@ import 'package:compozy_app/features/sessions/domain/models/session_stream_event
 import 'package:compozy_app/features/sessions/presentation/widgets/approval_card.dart';
 import 'package:compozy_app/features/sessions/presentation/widgets/subagents_drawer.dart';
 import 'package:compozy_app/features/sessions/presentation/widgets/tool_execution_pill.dart';
-import 'package:compozy_app/features/settings/presentation/settings_screen.dart';
+import 'package:compozy_app/features/settings/presentation/appearance_settings_page.dart';
 import 'package:compozy_app/main.dart';
 
 /// In-memory implementation of [SettingsRepository] for deterministic E2E state control.
@@ -423,7 +423,10 @@ void main() {
         await tester.tap(find.byKey(const Key('workspace_menu_settings_button')));
         await tester.pumpAndSettle();
 
-        expect(find.text('Daemon Settings'), findsOneWidget);
+        expect(find.byKey(const Key('settings_category_daemon')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('settings_category_daemon')));
+        await tester.pumpAndSettle();
+
         expect(find.byKey(const Key('settings_base_url_field')), findsOneWidget);
         expect(find.byKey(const Key('settings_api_token_field')), findsOneWidget);
         expect(find.byKey(const Key('settings_workspace_field')), findsOneWidget);
@@ -435,6 +438,12 @@ void main() {
         expect(find.byKey(const Key('connection_test_success_banner')), findsOneWidget);
         expect(find.text('Daemon is reachable (HTTP 200 OK)'), findsOneWidget);
 
+        // Back to the index, then Appearance for the theme.
+        await tester.tap(find.byKey(const Key('settings_subpage_back_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('settings_category_appearance')));
+        await tester.pumpAndSettle();
+
         // Switch to Light Theme via segmented toggle
         await tester.ensureVisible(find.byKey(const Key('theme_option_light')));
         await tester.pumpAndSettle();
@@ -442,8 +451,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify brightness switched to Light
-        final settingsContext = tester.element(find.byType(SettingsScreen));
+        final settingsContext = tester.element(find.byType(AppearanceSettingsPage));
         expect(Theme.of(settingsContext).brightness, Brightness.light);
+
+        // Back to the daemon category to edit and save the connection.
+        await tester.tap(find.byKey(const Key('settings_subpage_back_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('settings_category_daemon')));
+        await tester.pumpAndSettle();
 
         // Modify settings fields
         await tester.ensureVisible(find.byKey(const Key('settings_base_url_field')));
@@ -478,7 +493,9 @@ void main() {
         // ---------------------------------------------------------------------
         // STEP 3: Sessions List & Details (US-001, US-002)
         // ---------------------------------------------------------------------
-        // Pop Settings screen back to shell
+        // Pop the daemon category, then Settings back to the shell
+        await tester.tap(find.byKey(const Key('settings_subpage_back_button')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings_back_button')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Sessions'));
@@ -780,10 +797,14 @@ void main() {
         await tester.tap(find.byKey(const Key('workspace_menu_settings_button')));
         await tester.pumpAndSettle();
 
-        expect(find.text('Daemon Settings'), findsOneWidget);
+        expect(find.byKey(const Key('settings_category_daemon')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('settings_category_daemon')));
+        await tester.pumpAndSettle();
         expect(find.byKey(const Key('settings_base_url_field')), findsOneWidget);
 
-        // Pop Settings screen back to shell
+        // Pop the daemon category, then Settings back to the shell
+        await tester.tap(find.byKey(const Key('settings_subpage_back_button')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings_back_button')));
         await tester.pumpAndSettle();
 
