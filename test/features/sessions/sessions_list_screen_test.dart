@@ -21,7 +21,7 @@ void main() {
       id: 'sess-2',
       name: 'Bug Fixer Worker',
       agent: 'fixer',
-      state: 'idle',
+      state: 'starting',
       createdAt: DateTime.now().subtract(const Duration(hours: 1)),
       updatedAt: DateTime.now().subtract(const Duration(minutes: 10)),
     ),
@@ -67,7 +67,7 @@ void main() {
 
       // Verify state badges
       expect(find.text('active'), findsOneWidget);
-      expect(find.text('idle'), findsOneWidget);
+      expect(find.text('starting'), findsOneWidget);
       expect(find.text('stopped'), findsOneWidget);
 
       // Tap on the first session card
@@ -136,6 +136,14 @@ void main() {
 
       expect(find.text('Loop Goal Designer'), findsOneWidget);
       expect(find.text('Bug Fixer Worker'), findsNothing);
+      expect(find.text('Strix Security Audit'), findsNothing);
+
+      // Tap 'Starting' filter chip (real CompozyOS lifecycle state)
+      await tester.tap(find.byKey(const Key('filter_chip_starting')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loop Goal Designer'), findsNothing);
+      expect(find.text('Bug Fixer Worker'), findsOneWidget);
       expect(find.text('Strix Security Audit'), findsNothing);
 
       // Tap 'Stopped' filter chip
@@ -207,6 +215,85 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Loop Goal Designer'), findsOneWidget);
+    });
+
+    testWidgets('chips cover the real lifecycle states and never offer an unreachable Idle filter', (tester) async {
+      final now = DateTime.now();
+      final sessions = [
+        Session(
+          id: 'sess-starting',
+          name: 'Starting Worker',
+          agent: 'fixer',
+          state: 'starting',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Session(
+          id: 'sess-active',
+          name: 'Active Worker',
+          agent: 'fixer',
+          state: 'active',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Session(
+          id: 'sess-stopping',
+          name: 'Stopping Worker',
+          agent: 'fixer',
+          state: 'stopping',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Session(
+          id: 'sess-stopped',
+          name: 'Stopped Worker',
+          agent: 'fixer',
+          state: 'stopped',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionsProvider.overrideWith((ref) => Future.value(sessions)),
+            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+          ],
+          child: const MaterialApp(
+            home: SessionsListScreen(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // The old "Idle" chip can never match a daemon state, so it is gone.
+      expect(find.byKey(const Key('filter_chip_idle')), findsNothing);
+      expect(find.text('Idle'), findsNothing);
+
+      // Every lifecycle chip filters to its matching state.
+      for (final entry in {
+        'starting': 'sess-starting',
+        'active': 'sess-active',
+        'stopping': 'sess-stopping',
+        'stopped': 'sess-stopped',
+      }.entries) {
+        await tester.tap(find.byKey(Key('filter_chip_${entry.key}')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(Key('session_card_${entry.value}')),
+          findsOneWidget,
+          reason: 'chip ${entry.key} should keep the ${entry.key} session',
+        );
+        final otherIds = sessions
+            .where((s) => s.state != entry.key)
+            .map((s) => s.id);
+        for (final id in otherIds) {
+          expect(find.byKey(Key('session_card_$id')), findsNothing);
+        }
+      }
     });
   });
 }

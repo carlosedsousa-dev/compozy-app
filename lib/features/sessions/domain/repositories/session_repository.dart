@@ -13,14 +13,21 @@ abstract class SessionRepository {
   Future<List<Turn>> getSessionHistory(String sessionId, {int? limit});
 
   /// Dispatches a prompt message to the session identified by [sessionId].
+  ///
+  /// [workspaceId] is the session's own workspace when the caller already
+  /// knows it; it takes precedence over any workspace lookup.
   /// Throws [ArgumentError] if [message] is empty or whitespace-only.
   /// Throws [SessionBusyException] if daemon responds with 409 session busy.
-  Future<void> sendPrompt(String sessionId, String message);
+  Future<void> sendPrompt(String sessionId, String message, {String? workspaceId});
 
   /// Submits a human-in-the-loop decision or permission approval/rejection for [sessionId].
+  ///
+  /// [workspaceId] is the session's own workspace when the caller already
+  /// knows it; it takes precedence over any workspace lookup.
   Future<void> respondToApproval(
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
   });
 }

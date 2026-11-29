@@ -3,9 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/compozy_theme.dart';
 
 /// Helper to determine whether a session lifecycle state requires user action / triage.
+///
+/// Besides the legacy synthetic values, this recognises the attention badges
+/// the CompozyOS 0.8.0 daemon reports (`waiting-for-input`, `waiting-for-auth`,
+/// `needs-attention`). Lifecycle states (`starting|active|stopping|stopped`)
+/// never require attention by themselves.
 bool isSessionAwaitingUser(String state) {
   final s = state.toLowerCase().replaceAll('_', '-').trim();
   return s == 'waiting' ||
+      s == 'waiting-for-input' ||
+      s == 'waiting-for-auth' ||
+      s == 'needs-attention' ||
       s == 'needs-input' ||
       s == 'needs you' ||
       s == 'needs-you' ||
@@ -44,6 +52,10 @@ class StateBadge extends StatelessWidget {
         case 'canceled':
         case 'cancelled':
           badgeColor = palette.danger;
+          break;
+        case 'starting':
+        case 'stopping':
+          badgeColor = palette.subtle;
           break;
         case 'idle':
         case 'done':

@@ -70,11 +70,19 @@ class SessionRepositoryImpl implements SessionRepository {
   }
 
   @override
-  Future<void> sendPrompt(String sessionId, String message) async {
+  Future<void> sendPrompt(
+    String sessionId,
+    String message, {
+    String? workspaceId,
+  }) async {
     if (message.trim().isEmpty) {
       throw ArgumentError('Prompt message cannot be empty or whitespace only');
     }
-    return remoteDataSource.sendPrompt(sessionId, message);
+    return remoteDataSource.sendPrompt(
+      sessionId,
+      message,
+      workspaceId: workspaceId,
+    );
   }
 
   @override
@@ -82,11 +90,13 @@ class SessionRepositoryImpl implements SessionRepository {
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
   }) async {
     return remoteDataSource.respondToApproval(
       sessionId,
       approved: approved,
       approvalId: approvalId,
+      workspaceId: workspaceId,
     );
   }
 }

@@ -144,7 +144,11 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
 
     try {
       final repository = ref.read(sessionRepositoryProvider);
-      await repository.sendPrompt(widget.session.id, text);
+      await repository.sendPrompt(
+        widget.session.id,
+        text,
+        workspaceId: widget.session.workspaceId,
+      );
 
       ref.invalidate(sessionHistoryProvider(widget.session.id));
       await ref.read(sessionHistoryProvider(widget.session.id).future);
@@ -304,6 +308,7 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
         widget.session.id,
         approved: approved,
         approvalId: approvalKey,
+        workspaceId: widget.session.workspaceId,
       );
     } catch (_) {}
 

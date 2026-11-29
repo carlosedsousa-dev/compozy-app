@@ -29,13 +29,14 @@ class _MockSessionRepo implements SessionRepository {
       turns;
 
   @override
-  Future<void> sendPrompt(String sessionId, String message) async {}
+  Future<void> sendPrompt(String sessionId, String message, {String? workspaceId}) async {}
 
   @override
   Future<void> respondToApproval(
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
   }) async {}
 }
 
@@ -58,7 +59,7 @@ void main() {
             id: 'sess-waiting-triage',
             name: 'Needs Approval Worker',
             agent: 'designer',
-            state: 'waiting',
+            state: 'waiting-for-input',
             createdAt: now.subtract(const Duration(hours: 1)),
             updatedAt: now.subtract(const Duration(minutes: 20)),
           ),
@@ -66,7 +67,7 @@ void main() {
             id: 'sess-blocked-triage',
             name: 'Blocked User Action Worker',
             agent: 'auditor',
-            state: 'blocked',
+            state: 'needs-attention',
             createdAt: now.subtract(const Duration(hours: 2)),
             updatedAt: now.subtract(const Duration(minutes: 10)),
           ),
@@ -74,7 +75,7 @@ void main() {
             id: 'sess-idle-old',
             name: 'Older Idle Session',
             agent: 'researcher',
-            state: 'idle',
+            state: 'stopped',
             createdAt: now.subtract(const Duration(days: 1)),
             updatedAt: now.subtract(const Duration(hours: 2)),
           ),

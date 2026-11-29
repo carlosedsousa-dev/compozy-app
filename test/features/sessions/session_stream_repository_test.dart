@@ -2,9 +2,29 @@ import 'dart:async';
 
 import 'package:compozy_app/core/network/sse_client.dart';
 import 'package:compozy_app/features/sessions/data/session_stream_repository_impl.dart';
+import 'package:compozy_app/features/sessions/data/sources/session_remote_data_source.dart';
 import 'package:compozy_app/features/sessions/domain/models/session_stream_event.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Minimal stand-in for workspace resolution; every other member is unused here.
+class _StubRemoteDataSource implements SessionRemoteDataSource {
+  final String? workspaceId;
+
+  _StubRemoteDataSource(this.workspaceId);
+
+  @override
+  Future<String> resolveWorkspaceId(String sessionId, {String? workspaceId}) async {
+    final resolved = this.workspaceId;
+    if (resolved == null) {
+      throw SessionWorkspaceUnresolvedException(sessionId);
+    }
+    return resolved;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -145,7 +165,7 @@ void main() {
       await eventStreamController.close();
     });
 
-    test('resolves default session stream path when workspace is not specified', () async {
+    test('resolves the workspace-scoped stream path from the remote data source', () async {
       final requestedPaths = <String>[];
       final eventStreamController = StreamController<String>();
 
@@ -157,18 +177,47 @@ void main() {
         },
       );
 
-      final repository = SessionStreamRepositoryImpl(sseClient: sseClient);
-      final subscription = repository.getSessionStream('sess_default').listen((_) {});
+      final repository = SessionStreamRepositoryImpl(
+        sseClient: sseClient,
+        remoteDataSource: _StubRemoteDataSource('ws_from_lookup'),
+      );
+      final subscription = repository.getSessionStream('sess_resolved').listen((_) {});
 
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
       expect(
-        requestedPaths.first,
-        equals('http://localhost:2123/api/sessions/sess_default/stream'),
+        requestedPaths.single,
+        equals('http://localhost:2123/api/workspaces/ws_from_lookup/sessions/sess_resolved/stream'),
       );
 
       await subscription.cancel();
       await eventStreamController.close();
+    });
+
+    test('throws a typed error instead of calling the global stream path when the workspace is unknown', () async {
+      final requestedPaths = <String>[];
+
+      final sseClient = SseClient(
+        baseUrl: 'http://localhost:2123',
+        streamProvider: (url, headers) async {
+          requestedPaths.add(url);
+          return const Stream<String>.empty();
+        },
+      );
+
+      final repository = SessionStreamRepositoryImpl(sseClient: sseClient);
+      Object? caught;
+      final subscription = repository
+          .getSessionStream('sess_default')
+          .listen((_) {}, onError: (Object error) => caught = error);
+
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(caught, isA<SessionWorkspaceUnresolvedException>());
+      // No request at all is fired, so the legacy 404 path can never be used.
+      expect(requestedPaths, isEmpty);
+
+      await subscription.cancel();
     });
 
     test('watches global daemon events via /events', () async {
@@ -212,7 +261,10 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           sessionStreamRepositoryProvider.overrideWithValue(
-            SessionStreamRepositoryImpl(sseClient: sseClient),
+            SessionStreamRepositoryImpl(
+              sseClient: sseClient,
+              workspaceResolver: (_) => 'ws_riverpod',
+            ),
           ),
         ],
       );

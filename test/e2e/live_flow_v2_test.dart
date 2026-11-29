@@ -64,6 +64,7 @@ class _E2EMockHttpAdapterV2 implements HttpClientAdapter {
   final List<String> receivedPrompts = [];
   final List<Map<String, dynamic>> receivedApprovals = [];
   final List<Map<String, dynamic>> receivedLoopRuns = [];
+  final List<String> requestedPaths = [];
 
   _E2EMockHttpAdapterV2({
     required this.sessions,
@@ -78,6 +79,7 @@ class _E2EMockHttpAdapterV2 implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final path = options.path;
+    requestedPaths.add(path);
 
     // 1. Healthcheck: GET /api/openapi.json
     if (path == '/api/openapi.json') {
@@ -104,8 +106,8 @@ class _E2EMockHttpAdapterV2 implements HttpClientAdapter {
       );
     }
 
-    // 3. Single session details: GET /api/sessions/:id
-    final sessionRegex = RegExp(r'^/api/(?:workspaces/[^/]+/)?sessions/([^/]+)$');
+    // 3. Single session details: GET /api/workspaces/:ws/sessions/:id
+    final sessionRegex = RegExp(r'^/api/workspaces/[^/]+/sessions/([^/]+)$');
     final sessionMatch = sessionRegex.firstMatch(path);
     if (sessionMatch != null && options.method.toUpperCase() == 'GET') {
       final id = sessionMatch.group(1);
@@ -127,8 +129,8 @@ class _E2EMockHttpAdapterV2 implements HttpClientAdapter {
       );
     }
 
-    // 4. Session history: GET /api/sessions/:id/history
-    final historyRegex = RegExp(r'^/api/(?:workspaces/[^/]+/)?sessions/([^/]+)/history$');
+    // 4. Session history: GET /api/workspaces/:ws/sessions/:id/history
+    final historyRegex = RegExp(r'^/api/workspaces/[^/]+/sessions/([^/]+)/history$');
     final historyMatch = historyRegex.firstMatch(path);
     if (historyMatch != null) {
       final id = historyMatch.group(1)!;
@@ -140,8 +142,8 @@ class _E2EMockHttpAdapterV2 implements HttpClientAdapter {
       );
     }
 
-    // 5. Prompt submit: POST /api/sessions/:id/prompt
-    final promptRegex = RegExp(r'^/api/(?:workspaces/[^/]+/)?sessions/([^/]+)/prompt$');
+    // 5. Prompt submit: POST /api/workspaces/:ws/sessions/:id/prompt
+    final promptRegex = RegExp(r'^/api/workspaces/[^/]+/sessions/([^/]+)/prompt$');
     final promptMatch = promptRegex.firstMatch(path);
     if (promptMatch != null && options.method.toUpperCase() == 'POST') {
       final id = promptMatch.group(1)!;
@@ -167,8 +169,8 @@ class _E2EMockHttpAdapterV2 implements HttpClientAdapter {
       );
     }
 
-    // 6. Approval response: POST /api/sessions/:id/approve
-    final approvalRegex = RegExp(r'^/api/(?:workspaces/[^/]+/)?sessions/([^/]+)/approve$');
+    // 6. Approval response: POST /api/workspaces/:ws/sessions/:id/approve
+    final approvalRegex = RegExp(r'^/api/workspaces/[^/]+/sessions/([^/]+)/approve$');
     final approvalMatch = approvalRegex.firstMatch(path);
     if (approvalMatch != null && options.method.toUpperCase() == 'POST') {
       final id = approvalMatch.group(1)!;
@@ -242,6 +244,7 @@ void main() {
           'name': 'Loop Goal Fixer',
           'agent_name': 'fixer',
           'state': 'active',
+          'workspace_id': 'ws-v2',
           'created_at': DateTime.now().subtract(const Duration(minutes: 30)).toIso8601String(),
           'updated_at': DateTime.now().subtract(const Duration(minutes: 2)).toIso8601String(),
         },
@@ -541,6 +544,19 @@ void main() {
         expect(mockAdapter.receivedApprovals.length, equals(1));
         expect(mockAdapter.receivedApprovals.first['session_id'], equals('sess-v2-1'));
         expect(mockAdapter.receivedApprovals.first['approved'], isTrue);
+
+        // Workspace-scoped paths only: no global session action path is used.
+        expect(
+          mockAdapter.requestedPaths,
+          contains('/api/workspaces/ws-v2/sessions/sess-v2-1/approve'),
+        );
+        expect(
+          mockAdapter.requestedPaths.where(
+            (path) => RegExp(r'^/api/sessions/[^/]+/(prompt|approve|stream|history)$')
+                .hasMatch(path),
+          ),
+          isEmpty,
+        );
 
         // Verify success snackbar appears
         expect(find.text('Tool execution approved.'), findsOneWidget);

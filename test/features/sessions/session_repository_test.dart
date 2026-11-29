@@ -65,6 +65,52 @@ class _MockHttpClientAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _RecordedRequest {
+  final String method;
+  final String path;
+  final dynamic data;
+
+  _RecordedRequest({required this.method, required this.path, this.data});
+}
+
+ResponseBody _jsonResponse(Object body, {int statusCode = 200}) {
+  return ResponseBody.fromString(
+    jsonEncode(body),
+    statusCode,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+}
+
+/// Adapter that routes requests by path/method so tests can exercise the
+/// workspace-resolution network calls chain (session list -> workspace scope).
+class _RoutingHttpClientAdapter implements HttpClientAdapter {
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
+  final List<_RecordedRequest> requests = [];
+
+  _RoutingHttpClientAdapter(this.handler);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(
+      _RecordedRequest(
+        method: options.method,
+        path: options.path,
+        data: options.data,
+      ),
+    );
+    return handler(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   group('SessionRepository and RemoteDataSource', () {
     // UT-005 (happy): getSessions — given valid sessions JSON array from daemon, parses and returns list of Session models.
@@ -119,36 +165,74 @@ void main() {
       expect(second.updatedAt, equals(DateTime.parse('2026-11-23T00:15:00.000Z')));
     });
 
-    // UT-006 (happy): getSession — given session ID, returns single Session entity with matching metadata.
+    // UT-006 (happy): getSession — resolves the session workspace and returns a
+    // single Session entity, including the optional computer_id envelope field.
     test('testGetSession', () async {
+      final adapter = _RoutingHttpClientAdapter((options) {
+        if (options.path == '/api/sessions') {
+          return _jsonResponse({
+            'sessions': [
+              {
+                'id': 'sess_alpha',
+                'name': 'Alpha Worker',
+                'agent_name': 'dispatcher',
+                'state': 'active',
+                'workspace_id': 'ws_alpha',
+                'created_at': '2026-11-23T01:00:00.000Z',
+                'updated_at': '2026-11-23T01:30:00.000Z',
+              },
+            ],
+          });
+        }
+        if (options.path == '/api/workspaces/ws_alpha/sessions/sess_alpha') {
+          return _jsonResponse({
+            'computer_id': 'computer_local',
+            'session': {
+              'id': 'sess_alpha',
+              'name': 'Alpha Worker',
+              'agent_name': 'dispatcher',
+              'state': 'active',
+              'workspace_id': 'ws_alpha',
+              'created_at': '2026-11-23T01:00:00.000Z',
+              'updated_at': '2026-11-23T01:30:00.000Z',
+            },
+          });
+        }
+        return _jsonResponse({'error': 'Not found: ${options.path}'}, statusCode: 404);
+      });
+
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
-      dio.httpClientAdapter = _MockHttpClientAdapter(
-        statusCode: 200,
-        responseBody: jsonEncode({
-          'session': {
-            'id': 'sess_alpha',
-            'name': 'Alpha Worker',
-            'agent_name': 'dispatcher',
-            'state': 'waiting',
-            'created_at': '2026-11-23T01:00:00.000Z',
-            'updated_at': '2026-11-23T01:30:00.000Z',
-          },
-        }),
-      );
+      dio.httpClientAdapter = adapter;
 
       final apiClient = CompozyApiClient(dio: dio);
-      final repository = SessionRepositoryImpl(
-        remoteDataSource: SessionRemoteDataSourceImpl(apiClient: apiClient),
-      );
+      final remoteDataSource = SessionRemoteDataSourceImpl(apiClient: apiClient);
+      final repository = SessionRepositoryImpl(remoteDataSource: remoteDataSource);
 
       final session = await repository.getSession('sess_alpha');
 
       expect(session.id, equals('sess_alpha'));
       expect(session.name, equals('Alpha Worker'));
       expect(session.agent, equals('dispatcher'));
-      expect(session.state, equals('waiting'));
+      expect(session.state, equals('active'));
+      expect(session.workspaceId, equals('ws_alpha'));
       expect(session.createdAt, equals(DateTime.parse('2026-11-23T01:00:00.000Z')));
       expect(session.updatedAt, equals(DateTime.parse('2026-11-23T01:30:00.000Z')));
+
+      // computer_id is exposed on the DTO (data tolerance only).
+      final dto = await remoteDataSource.getSession('sess_alpha');
+      expect(dto.computerId, equals('computer_local'));
+
+      // No global session-scoped path is used.
+      expect(
+        adapter.requests.map((r) => r.path),
+        contains('/api/workspaces/ws_alpha/sessions/sess_alpha'),
+      );
+      expect(
+        adapter.requests.where(
+          (r) => RegExp(r'^/api/sessions/[^/]+/?$').hasMatch(r.path),
+        ),
+        isEmpty,
+      );
     });
 
     // UT-007 (boundary): getSessions — given array containing an item missing optional fields, parses valid fields and uses safe defaults.
@@ -183,30 +267,42 @@ void main() {
       expect(s.updatedAt, equals(DateTime.fromMillisecondsSinceEpoch(0)));
     });
 
-    // UT-008 (happy): getSessionHistory — given session ID, returns ordered list of Turn models.
+    // UT-008 (happy): getSessionHistory — resolves the workspace and returns the
+    // ordered list of Turn models from the workspace-scoped history endpoint.
     test('testGetSessionHistory', () async {
+      final adapter = _RoutingHttpClientAdapter((options) {
+        if (options.path == '/api/sessions') {
+          return _jsonResponse({
+            'sessions': [
+              {'id': 'sess_1', 'workspace_id': 'ws_main', 'state': 'active'},
+            ],
+          });
+        }
+        if (options.path == '/api/workspaces/ws_main/sessions/sess_1/history') {
+          return _jsonResponse({
+            'history': [
+              {
+                'turn_id': 'turn_1',
+                'user_message': 'Please analyze the code',
+                'agent_message': 'I found 2 files.',
+                'status': 'completed',
+                'tool_calls': ['compozy__tool_search', 'read_file'],
+              },
+              {
+                'turn_id': 'turn_2',
+                'user_message': 'Now run the tests',
+                'agent_message': 'All tests passed.',
+                'status': 'completed',
+                'tool_calls': ['run_command'],
+              },
+            ],
+          });
+        }
+        return _jsonResponse({'error': 'Not found: ${options.path}'}, statusCode: 404);
+      });
+
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
-      dio.httpClientAdapter = _MockHttpClientAdapter(
-        statusCode: 200,
-        responseBody: jsonEncode({
-          'history': [
-            {
-              'turn_id': 'turn_1',
-              'user_message': 'Please analyze the code',
-              'agent_message': 'I found 2 files.',
-              'status': 'completed',
-              'tool_calls': ['compozy__tool_search', 'read_file'],
-            },
-            {
-              'turn_id': 'turn_2',
-              'user_message': 'Now run the tests',
-              'agent_message': 'All tests passed.',
-              'status': 'completed',
-              'tool_calls': ['run_command'],
-            },
-          ],
-        }),
-      );
+      dio.httpClientAdapter = adapter;
 
       final apiClient = CompozyApiClient(dio: dio);
       final repository = SessionRepositoryImpl(
@@ -228,9 +324,21 @@ void main() {
       expect(history[1].agentMessage, equals('All tests passed.'));
       expect(history[1].status, equals('completed'));
       expect(history[1].toolCalls, equals(['run_command']));
+
+      expect(
+        adapter.requests.last.path,
+        equals('/api/workspaces/ws_main/sessions/sess_1/history'),
+      );
+      expect(
+        adapter.requests.where(
+          (r) => r.path == '/api/sessions/sess_1/history',
+        ),
+        isEmpty,
+      );
     });
 
-    // UT-009 (happy): sendPrompt — given session ID and message, sends POST /api/sessions/{id}/prompt with payload and completes cleanly.
+    // UT-009 (happy): sendPrompt — uses the workspace-scoped prompt endpoint and
+    // carries the daemon-required idempotency/message identifiers.
     test('testSendPrompt', () async {
       final mockAdapter = _MockHttpClientAdapter(
         statusCode: 200,
@@ -244,11 +352,247 @@ void main() {
         remoteDataSource: SessionRemoteDataSourceImpl(apiClient: apiClient),
       );
 
-      await repository.sendPrompt('sess_123', 'Implement feature X');
+      await repository.sendPrompt(
+        'sess_123',
+        'Implement feature X',
+        workspaceId: 'ws_main',
+      );
 
-      expect(mockAdapter.lastRequestOptions?.path, equals('/api/sessions/sess_123/prompt'));
+      expect(
+        mockAdapter.lastRequestOptions?.path,
+        equals('/api/workspaces/ws_main/sessions/sess_123/prompt'),
+      );
       expect(mockAdapter.lastRequestOptions?.method, equals('POST'));
-      expect(mockAdapter.lastRequestBody, equals({'prompt': 'Implement feature X'}));
+      final body = mockAdapter.lastRequestBody as Map<String, dynamic>;
+      expect(body['message'], equals('Implement feature X'));
+      expect(body['idempotency_key'], isNotEmpty);
+      expect(body['message_id'], startsWith('msg_'));
+    });
+
+    test('workspace resolution prefers the explicit session workspace, then the cached map, then the list lookup', () async {
+      var listWorkspaceId = 'ws_from_list';
+      final adapter = _RoutingHttpClientAdapter((options) {
+        if (options.path == '/api/sessions') {
+          return _jsonResponse({
+            'sessions': [
+              {'id': 'sess_123', 'workspace_id': listWorkspaceId, 'state': 'active'},
+              {'id': 'sess_other', 'workspace_id': 'ws_lookup', 'state': 'active'},
+            ],
+          });
+        }
+        if (options.path.contains('/sessions/sess_123/prompt') ||
+            options.path.contains('/sessions/sess_other/prompt')) {
+          return _jsonResponse({'status': 'queued'});
+        }
+        return _jsonResponse({'error': 'Not found: ${options.path}'}, statusCode: 404);
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = adapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      // 1. Explicit session workspace wins and is cached.
+      await repository.sendPrompt('sess_123', 'one', workspaceId: 'ws_explicit');
+      expect(
+        adapter.requests.last.path,
+        equals('/api/workspaces/ws_explicit/sessions/sess_123/prompt'),
+      );
+
+      // 2. Cached map wins over a (now different) list value, with no lookup.
+      listWorkspaceId = 'ws_changed';
+      final requestsBefore = adapter.requests.length;
+      await repository.sendPrompt('sess_123', 'two');
+      expect(
+        adapter.requests.last.path,
+        equals('/api/workspaces/ws_explicit/sessions/sess_123/prompt'),
+      );
+      expect(adapter.requests.length, equals(requestsBefore + 1));
+
+      // 3. Unknown session falls back to the all-workspaces list lookup.
+      await repository.sendPrompt('sess_other', 'three');
+      expect(
+        adapter.requests.map((r) => r.path),
+        containsAllInOrder([
+          '/api/sessions',
+          '/api/workspaces/ws_lookup/sessions/sess_other/prompt',
+        ]),
+      );
+    });
+
+    test('sendPrompt resolves the workspace from the all-workspaces session list', () async {
+      final adapter = _RoutingHttpClientAdapter((options) {
+        if (options.path == '/api/sessions') {
+          return _jsonResponse({
+            'sessions': [
+              {'id': 'sess_123', 'workspace_id': 'ws_list', 'state': 'active'},
+            ],
+          });
+        }
+        if (options.path == '/api/workspaces/ws_list/sessions/sess_123/prompt') {
+          return _jsonResponse({'status': 'queued'});
+        }
+        return _jsonResponse({'error': 'Not found: ${options.path}'}, statusCode: 404);
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = adapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await repository.sendPrompt('sess_123', 'hello');
+
+      expect(
+        adapter.requests.map((r) => r.path),
+        equals([
+          '/api/sessions',
+          '/api/workspaces/ws_list/sessions/sess_123/prompt',
+        ]),
+      );
+    });
+
+    test('sendPrompt never fires a global path when the workspace cannot be resolved', () async {
+      final adapter = _RoutingHttpClientAdapter((options) {
+        if (options.path == '/api/sessions') {
+          return _jsonResponse({'sessions': <Object>[]});
+        }
+        return _jsonResponse({'error': 'Not found: ${options.path}'}, statusCode: 404);
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = adapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await expectLater(
+        () => repository.sendPrompt('sess_missing', 'hello'),
+        throwsA(isA<SessionWorkspaceUnresolvedException>()),
+      );
+
+      expect(adapter.requests, hasLength(1));
+      expect(adapter.requests.single.path, equals('/api/sessions'));
+      expect(
+        adapter.requests.where(
+          (r) => r.path == '/api/sessions/sess_missing/prompt',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('surfaces a typed auth error when the resolution lookup is rejected', () async {
+      final adapter = _RoutingHttpClientAdapter((options) {
+        return _jsonResponse(
+          {'error': 'account sign-in required'},
+          statusCode: 401,
+        );
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = adapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await expectLater(
+        () => repository.sendPrompt('sess_missing', 'hello'),
+        throwsA(
+          isA<CompozyAuthException>().having(
+            (e) => e.message.toLowerCase(),
+            'message',
+            contains('sign-in'),
+          ),
+        ),
+      );
+      expect(
+        adapter.requests.where(
+          (r) => r.path == '/api/sessions/sess_missing/prompt',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('respondToApproval posts to the workspace-scoped approve endpoint', () async {
+      final mockAdapter = _MockHttpClientAdapter(
+        statusCode: 200,
+        responseBody: jsonEncode({'status': 'approved'}),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = mockAdapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await repository.respondToApproval(
+        'sess_123',
+        approved: true,
+        approvalId: 'appr-1',
+        workspaceId: 'ws_main',
+      );
+
+      expect(
+        mockAdapter.lastRequestOptions?.path,
+        equals('/api/workspaces/ws_main/sessions/sess_123/approve'),
+      );
+      expect(mockAdapter.lastRequestOptions?.method, equals('POST'));
+      final body = mockAdapter.lastRequestBody as Map<String, dynamic>;
+      expect(body['approved'], isTrue);
+      expect(body['decision'], equals('approve'));
+      expect(body['approval_id'], equals('appr-1'));
+    });
+
+    test('respondToApproval surfaces the real error without falling back to the global path', () async {
+      final adapter = _RoutingHttpClientAdapter((options) {
+        if (options.path == '/api/workspaces/ws_main/sessions/sess_123/approve') {
+          return _jsonResponse(
+            {'error': 'Approval engine unavailable'},
+            statusCode: 500,
+          );
+        }
+        return _jsonResponse({'error': 'Not found: ${options.path}'}, statusCode: 404);
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = adapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await expectLater(
+        () => repository.respondToApproval(
+          'sess_123',
+          approved: false,
+          approvalId: 'appr-2',
+          workspaceId: 'ws_main',
+        ),
+        throwsA(isA<CompozyServerException>()),
+      );
+
+      // Exactly one request: the workspace-scoped one. No global retry.
+      expect(adapter.requests, hasLength(1));
+      expect(
+        adapter.requests.single.path,
+        equals('/api/workspaces/ws_main/sessions/sess_123/approve'),
+      );
+      expect(
+        adapter.requests.where((r) => r.path.contains('/api/sessions/')),
+        isEmpty,
+      );
     });
 
     // UT-010 (boundary): sendPrompt — given empty or whitespace string, rejects immediately without network dispatch.
@@ -295,7 +639,11 @@ void main() {
       );
 
       expect(
-        () => repository.sendPrompt('sess_1', 'New prompt while busy'),
+        () => repository.sendPrompt(
+          'sess_1',
+          'New prompt while busy',
+          workspaceId: 'ws_main',
+        ),
         throwsA(isA<SessionBusyException>()),
       );
     });

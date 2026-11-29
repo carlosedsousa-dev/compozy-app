@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/network/compozy_api_client.dart';
 import '../models/session_dto.dart';
 import '../models/turn_dto.dart';
@@ -10,16 +11,48 @@ final sessionRemoteDataSourceProvider = Provider<SessionRemoteDataSource>((ref) 
   return SessionRemoteDataSourceImpl(apiClient: apiClient);
 });
 
+/// Thrown when the workspace that owns a session cannot be resolved.
+///
+/// Session-scoped daemon operations (stream, prompt, approve, history) only
+/// exist under `/api/workspaces/{workspaceId}/sessions/{sessionId}/...` on
+/// CompozyOS 0.8.0. Firing the legacy global path would always 404, so this
+/// typed error is surfaced instead and can be rendered by the UI.
+class SessionWorkspaceUnresolvedException implements Exception {
+  final String sessionId;
+  final Object? cause;
+
+  const SessionWorkspaceUnresolvedException(this.sessionId, {this.cause});
+
+  @override
+  String toString() {
+    final suffix = cause == null ? '' : ' ($cause)';
+    return 'Could not resolve the workspace for session $sessionId$suffix. '
+        'Refresh the sessions list and try again.';
+  }
+}
+
 /// Remote data source contract for sessions and transcript communication.
 abstract class SessionRemoteDataSource {
   Future<List<SessionDto>> getSessions({String? state, int? limit});
   Future<SessionDto> getSession(String sessionId);
   Future<List<TurnDto>> getSessionHistory(String sessionId, {int? limit});
-  Future<void> sendPrompt(String sessionId, String message);
+
+  /// Resolves the workspace that owns [sessionId].
+  ///
+  /// Resolution order:
+  /// 1. [workspaceId] supplied by the caller (the session's own `workspace_id`).
+  /// 2. The session -> workspace map learned from previous session payloads.
+  /// 3. A lookup against `GET /api/sessions?all_workspaces=true` for the id.
+  ///
+  /// Throws [SessionWorkspaceUnresolvedException] when no workspace is found.
+  Future<String> resolveWorkspaceId(String sessionId, {String? workspaceId});
+
+  Future<void> sendPrompt(String sessionId, String message, {String? workspaceId});
   Future<void> respondToApproval(
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
   });
 }
 
@@ -29,6 +62,9 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
   final Map<String, String> _workspaceBySessionId = {};
 
   SessionRemoteDataSourceImpl({required this.apiClient});
+
+  static String? _nonEmpty(String? value) =>
+      (value == null || value.trim().isEmpty) ? null : value.trim();
 
   @override
   Future<List<SessionDto>> getSessions({String? state, int? limit}) async {
@@ -54,11 +90,7 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
           .whereType<Map>()
           .map((item) => SessionDto.fromJson(Map<String, dynamic>.from(item)))
           .toList();
-      for (final dto in list) {
-        if (dto.workspaceId != null && dto.workspaceId!.isNotEmpty) {
-          _workspaceBySessionId[dto.id] = dto.workspaceId!;
-        }
-      }
+      _cacheWorkspaces(list);
       return list;
     }
 
@@ -67,14 +99,21 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
 
   @override
   Future<SessionDto> getSession(String sessionId) async {
-    final response = await apiClient.get('/api/sessions/$sessionId');
+    final wsId = await resolveWorkspaceId(sessionId);
+    final response = await apiClient.get(
+      '/api/workspaces/$wsId/sessions/$sessionId',
+    );
 
     final rawSession = response['session'] ?? response;
     if (rawSession is Map) {
-      final dto = SessionDto.fromJson(Map<String, dynamic>.from(rawSession));
-      if (dto.workspaceId != null && dto.workspaceId!.isNotEmpty) {
-        _workspaceBySessionId[dto.id] = dto.workspaceId!;
+      final sessionJson = Map<String, dynamic>.from(rawSession);
+      // The daemon reports `computer_id` next to the session envelope.
+      final envelopeComputerId = response['computer_id'];
+      if (sessionJson['computer_id'] == null && envelopeComputerId != null) {
+        sessionJson['computer_id'] = envelopeComputerId;
       }
+      final dto = SessionDto.fromJson(sessionJson);
+      _cacheWorkspaces([dto]);
       return dto;
     }
 
@@ -88,34 +127,11 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
       queryParams = {'limit': limit.toString()};
     }
 
-    String? wsId = _workspaceBySessionId[sessionId];
-    if (wsId == null) {
-      try {
-        final session = await getSession(sessionId);
-        wsId = session.workspaceId;
-      } catch (_) {}
-    }
-
-    final path = (wsId != null && wsId.isNotEmpty)
-        ? '/api/workspaces/$wsId/sessions/$sessionId/history'
-        : '/api/sessions/$sessionId/history';
-
-    Map<String, dynamic> response;
-    try {
-      response = await apiClient.get(
-        path,
-        queryParameters: queryParams,
-      );
-    } catch (_) {
-      if (wsId != null) {
-        response = await apiClient.get(
-          '/api/sessions/$sessionId/history',
-          queryParameters: queryParams,
-        );
-      } else {
-        rethrow;
-      }
-    }
+    final wsId = await resolveWorkspaceId(sessionId);
+    final response = await apiClient.get(
+      '/api/workspaces/$wsId/sessions/$sessionId/history',
+      queryParameters: queryParams,
+    );
 
     final rawList = response['history'] ??
         response['turns'] ??
@@ -133,30 +149,53 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
   }
 
   @override
-  Future<void> sendPrompt(String sessionId, String message) async {
+  Future<String> resolveWorkspaceId(String sessionId, {String? workspaceId}) async {
+    final explicit = _nonEmpty(workspaceId);
+    if (explicit != null) {
+      _workspaceBySessionId[sessionId] = explicit;
+      return explicit;
+    }
+
+    final cached = _nonEmpty(_workspaceBySessionId[sessionId]);
+    if (cached != null) return cached;
+
+    try {
+      await getSessions();
+    } on CompozyAuthException {
+      // Authentication/authorization problems are not workspace resolution
+      // failures; keep the distinct typed error so the UI can name the cause.
+      rethrow;
+    } catch (error) {
+      throw SessionWorkspaceUnresolvedException(sessionId, cause: error);
+    }
+
+    final found = _nonEmpty(_workspaceBySessionId[sessionId]);
+    if (found != null) return found;
+
+    throw SessionWorkspaceUnresolvedException(sessionId);
+  }
+
+  @override
+  Future<void> sendPrompt(
+    String sessionId,
+    String message, {
+    String? workspaceId,
+  }) async {
     if (message.trim().isEmpty) {
       throw ArgumentError('Prompt message cannot be empty or whitespace only');
     }
 
-    String? wsId = _workspaceBySessionId[sessionId];
-    if (wsId != null && wsId.isNotEmpty) {
-      final idKey = 'prompt_${DateTime.now().microsecondsSinceEpoch}';
-      final payload = {
+    final wsId = await resolveWorkspaceId(sessionId, workspaceId: workspaceId);
+    final idKey = 'prompt_${DateTime.now().microsecondsSinceEpoch}';
+    await apiClient.post(
+      '/api/workspaces/$wsId/sessions/$sessionId/prompt',
+      data: {
         'prompt': message,
         'message': message,
         'idempotency_key': idKey,
         'message_id': 'msg_$idKey',
-      };
-      await apiClient.post(
-        '/api/workspaces/$wsId/sessions/$sessionId/prompt',
-        data: payload,
-      );
-    } else {
-      await apiClient.post(
-        '/api/sessions/$sessionId/prompt',
-        data: {'prompt': message},
-      );
-    }
+      },
+    );
   }
 
   @override
@@ -164,27 +203,27 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
   }) async {
+    final wsId = await resolveWorkspaceId(sessionId, workspaceId: workspaceId);
     final payload = <String, dynamic>{
       'approved': approved,
       'decision': approved ? 'approve' : 'reject',
       'approval_id': ?approvalId,
     };
 
-    String? wsId = _workspaceBySessionId[sessionId];
-    if (wsId != null && wsId.isNotEmpty) {
-      try {
-        await apiClient.post(
-          '/api/workspaces/$wsId/sessions/$sessionId/approve',
-          data: payload,
-        );
-        return;
-      } catch (_) {}
-    }
-
     await apiClient.post(
-      '/api/sessions/$sessionId/approve',
+      '/api/workspaces/$wsId/sessions/$sessionId/approve',
       data: payload,
     );
+  }
+
+  void _cacheWorkspaces(Iterable<SessionDto> sessions) {
+    for (final dto in sessions) {
+      final wsId = _nonEmpty(dto.workspaceId);
+      if (wsId != null) {
+        _workspaceBySessionId[dto.id] = wsId;
+      }
+    }
   }
 }

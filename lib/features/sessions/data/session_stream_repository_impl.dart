@@ -35,14 +35,13 @@ class SessionStreamRepositoryImpl implements SessionStreamRepository {
   });
 
   @override
-  Stream<SessionStreamEvent> watchSessionStream(String sessionId) {
-    String? wsId = workspaceResolver?.call(sessionId);
+  Stream<SessionStreamEvent> watchSessionStream(String sessionId) async* {
+    // CompozyOS 0.8.0 only serves the session stream under its workspace.
+    // The legacy global path always 404s, so it is never emitted.
+    final wsId = await _resolveWorkspaceId(sessionId);
+    final path = '/api/workspaces/$wsId/sessions/$sessionId/stream';
 
-    final path = (wsId != null && wsId.isNotEmpty)
-        ? '/api/workspaces/$wsId/sessions/$sessionId/stream'
-        : '/api/sessions/$sessionId/stream';
-
-    return sseClient.subscribe(path).map((sseEvent) {
+    yield* sseClient.subscribe(path).map((sseEvent) {
       return SessionStreamEvent.fromSseEvent(
         sseEvent,
         defaultSessionId: sessionId,
@@ -59,5 +58,19 @@ class SessionStreamRepositoryImpl implements SessionStreamRepository {
     return sseClient.subscribe('/events').map((sseEvent) {
       return SessionStreamEvent.fromSseEvent(sseEvent);
     });
+  }
+
+  Future<String> _resolveWorkspaceId(String sessionId) async {
+    final resolved = workspaceResolver?.call(sessionId);
+    if (resolved != null && resolved.trim().isNotEmpty) {
+      return resolved.trim();
+    }
+
+    final remote = remoteDataSource;
+    if (remote != null) {
+      return remote.resolveWorkspaceId(sessionId);
+    }
+
+    throw SessionWorkspaceUnresolvedException(sessionId);
   }
 }

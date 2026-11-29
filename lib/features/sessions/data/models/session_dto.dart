@@ -10,6 +10,12 @@ class SessionDto {
   final DateTime updatedAt;
   final String? workspaceId;
 
+  /// Computer (daemon host) that owns the session, when the daemon reports it.
+  ///
+  /// Data tolerance only: this app never renders a computer picker; it parses
+  /// and exposes the value so callers can tell which host a session lives on.
+  final String? computerId;
+
   const SessionDto({
     required this.id,
     required this.name,
@@ -18,6 +24,7 @@ class SessionDto {
     required this.createdAt,
     required this.updatedAt,
     this.workspaceId,
+    this.computerId,
   });
 
   factory SessionDto.fromJson(Map<String, dynamic> json) {
@@ -36,6 +43,8 @@ class SessionDto {
     final state = json['state']?.toString() ?? 'idle';
     final workspaceId = json['workspace_id']?.toString() ??
         json['workspaceId']?.toString();
+    final computerId = json['computer_id']?.toString() ??
+        json['computerId']?.toString();
 
     final createdAt = parseDate(json['createdAt'] ?? json['created_at']);
     final updatedAt = parseDate(
@@ -53,6 +62,7 @@ class SessionDto {
       createdAt: createdAt,
       updatedAt: updatedAt,
       workspaceId: workspaceId,
+      computerId: computerId,
     );
   }
 
@@ -65,6 +75,7 @@ class SessionDto {
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
       if (workspaceId != null) 'workspace_id': workspaceId,
+      if (computerId != null) 'computer_id': computerId,
     };
   }
 

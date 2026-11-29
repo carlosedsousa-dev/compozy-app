@@ -27,13 +27,14 @@ class _FakeSessionRepository implements SessionRepository {
   Future<List<Turn>> getSessionHistory(String sessionId, {int? limit}) async => turns;
 
   @override
-  Future<void> sendPrompt(String sessionId, String message) async {}
+  Future<void> sendPrompt(String sessionId, String message, {String? workspaceId}) async {}
 
   @override
   Future<void> respondToApproval(
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
   }) async {}
 }
 

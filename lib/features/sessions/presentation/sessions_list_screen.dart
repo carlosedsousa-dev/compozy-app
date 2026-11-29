@@ -11,9 +11,9 @@ import '../domain/models/session.dart';
 import 'session_chat_screen.dart';
 import 'widgets/session_badges.dart';
 
-/// Screen displaying the list of active/idle/stopped CompozyOS sessions
-/// strictly styled after board.jpg and hero.jpg, with "Needs you" attention triage,
-/// search filtering, and theme-aware design tokens.
+/// Screen displaying the list of starting/active/stopping/stopped CompozyOS
+/// sessions strictly styled after board.jpg and hero.jpg, with "Needs you"
+/// attention triage, search filtering, and theme-aware design tokens.
 class SessionsListScreen extends ConsumerStatefulWidget {
   final ValueChanged<Session>? onSessionTap;
 
@@ -203,7 +203,16 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
     CompozyPalette palette,
     String selectedFilter,
   ) {
-    const filters = ['All', 'Needs you', 'Active', 'Idle', 'Stopped'];
+    // Every chip except the attention-driven "Needs you" maps to a real
+    // CompozyOS 0.8.0 lifecycle state: starting|active|stopping|stopped.
+    const filters = [
+      'All',
+      'Needs you',
+      'Active',
+      'Starting',
+      'Stopping',
+      'Stopped',
+    ];
 
     return Container(
       width: double.infinity,

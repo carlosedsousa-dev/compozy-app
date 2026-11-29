@@ -68,6 +68,18 @@ class CompozyApiException implements Exception {
           message = data;
         }
 
+        if (statusCode != null && (statusCode == 401 || statusCode == 403)) {
+          return CompozyAuthException(
+            message: _authenticationMessage(
+              statusCode: statusCode,
+              serverMessage: message,
+            ),
+            statusCode: statusCode,
+            code: code,
+            details: details,
+          );
+        }
+
         if (statusCode == 409 &&
             (code == 'session_busy' || message.toLowerCase().contains('busy'))) {
           return SessionBusyException(
@@ -113,6 +125,22 @@ class CompozyApiException implements Exception {
           statusCode: error.response?.statusCode,
         );
     }
+  }
+
+  /// Builds a user-facing explanation for 401/403 responses that names the
+  /// likely cause instead of surfacing a bare status code.
+  static String _authenticationMessage({
+    required int statusCode,
+    required String serverMessage,
+  }) {
+    final base = statusCode == 401
+        ? 'The CompozyOS daemon requires account sign-in (HTTP 401)'
+        : 'The app token is not allowed for that CompozyOS surface (HTTP 403)';
+    final fallback = 'API request failed with status $statusCode';
+    if (serverMessage.isEmpty || serverMessage == fallback) {
+      return '$base.';
+    }
+    return '$base: $serverMessage';
   }
 
   @override
@@ -168,4 +196,22 @@ class SessionBusyException extends CompozyApiException {
     super.code = 'session_busy',
     super.details,
   });
+}
+
+/// Thrown when CompozyOS daemon rejects the request as unauthenticated (401)
+/// or unauthorized for the requested surface (403).
+///
+/// The [message] names the likely cause: either the daemon requires account
+/// sign-in, or the configured app token is not allowed for that surface.
+class CompozyAuthException extends CompozyApiException {
+  CompozyAuthException({
+    required super.message,
+    super.statusCode,
+    super.code,
+    super.details,
+  });
+
+  /// Whether the daemon demanded authentication (401) rather than refusing an
+  /// authenticated-but-unauthorized request (403).
+  bool get requiresSignIn => statusCode == 401;
 }

@@ -32,7 +32,7 @@ class _FakeSessionRepository implements SessionRepository {
   }
 
   @override
-  Future<void> sendPrompt(String sessionId, String message) async {
+  Future<void> sendPrompt(String sessionId, String message, {String? workspaceId}) async {
     lastPromptSessionId = sessionId;
     lastPromptMessage = message;
     if (sendPromptError != null) {
@@ -45,6 +45,7 @@ class _FakeSessionRepository implements SessionRepository {
     String sessionId, {
     required bool approved,
     String? approvalId,
+    String? workspaceId,
   }) async {}
 }
 

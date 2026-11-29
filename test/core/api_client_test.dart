@@ -228,6 +228,47 @@ void main() {
       }
     });
 
+    test('maps 401 to CompozyAuthException naming account sign-in', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = _MockHttpClientAdapter(
+        statusCode: 401,
+        responseBody: jsonEncode({'error': 'unauthenticated'}),
+      );
+      final client = CompozyApiClient(dio: dio);
+
+      try {
+        await client.get('/api/sessions');
+        fail('Should have thrown CompozyAuthException');
+      } on CompozyApiException catch (e) {
+        expect(e, isA<CompozyAuthException>());
+        expect(e.statusCode, equals(401));
+        expect((e as CompozyAuthException).requiresSignIn, isTrue);
+        expect(e.message.toLowerCase(), contains('sign-in'));
+        expect(e.message, contains('unauthenticated'));
+      }
+    });
+
+    test('maps 403 to CompozyAuthException naming the app token surface', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = _MockHttpClientAdapter(
+        statusCode: 403,
+        responseBody: jsonEncode({'error': 'token scope denied'}),
+      );
+      final client = CompozyApiClient(dio: dio);
+
+      try {
+        await client.post('/api/sessions/s1/prompt', data: {'prompt': 'hi'});
+        fail('Should have thrown CompozyAuthException');
+      } on CompozyApiException catch (e) {
+        expect(e, isA<CompozyAuthException>());
+        expect(e.statusCode, equals(403));
+        expect((e as CompozyAuthException).requiresSignIn, isFalse);
+        expect(e.message.toLowerCase(), contains('app token'));
+        expect(e.message.toLowerCase(), contains('surface'));
+        expect(e.message, contains('token scope denied'));
+      }
+    });
+
     test('supports query parameters on get', () async {
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
       dio.httpClientAdapter = _MockHttpClientAdapter(

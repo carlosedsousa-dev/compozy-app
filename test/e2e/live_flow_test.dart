@@ -45,6 +45,7 @@ class _E2EMockHttpAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> loops;
   bool isOnline;
   final List<String> receivedPrompts = [];
+  final List<String> requestedPaths = [];
 
   _E2EMockHttpAdapter({
     required this.sessions,
@@ -68,6 +69,7 @@ class _E2EMockHttpAdapter implements HttpClientAdapter {
     }
 
     final path = options.path;
+    requestedPaths.add(path);
 
     // 1. Healthcheck: GET /api/openapi.json
     if (path == '/api/openapi.json') {
@@ -98,8 +100,8 @@ class _E2EMockHttpAdapter implements HttpClientAdapter {
       );
     }
 
-    // 3. Single session details: GET /api/sessions/:id
-    final sessionRegex = RegExp(r'^/api/sessions/([^/]+)$');
+    // 3. Single session details: GET /api/workspaces/:ws/sessions/:id
+    final sessionRegex = RegExp(r'^/api/workspaces/[^/]+/sessions/([^/]+)$');
     final sessionMatch = sessionRegex.firstMatch(path);
     if (sessionMatch != null) {
       final id = sessionMatch.group(1);
@@ -123,8 +125,8 @@ class _E2EMockHttpAdapter implements HttpClientAdapter {
       );
     }
 
-    // 4. Session history: GET /api/sessions/:id/history
-    final historyRegex = RegExp(r'^/api/sessions/([^/]+)/history$');
+    // 4. Session history: GET /api/workspaces/:ws/sessions/:id/history
+    final historyRegex = RegExp(r'^/api/workspaces/[^/]+/sessions/([^/]+)/history$');
     final historyMatch = historyRegex.firstMatch(path);
     if (historyMatch != null) {
       final id = historyMatch.group(1)!;
@@ -138,8 +140,8 @@ class _E2EMockHttpAdapter implements HttpClientAdapter {
       );
     }
 
-    // 5. Prompt submit: POST /api/sessions/:id/prompt
-    final promptRegex = RegExp(r'^/api/sessions/([^/]+)/prompt$');
+    // 5. Prompt submit: POST /api/workspaces/:ws/sessions/:id/prompt
+    final promptRegex = RegExp(r'^/api/workspaces/[^/]+/sessions/([^/]+)/prompt$');
     final promptMatch = promptRegex.firstMatch(path);
     if (promptMatch != null && options.method.toUpperCase() == 'POST') {
       final id = promptMatch.group(1)!;
@@ -212,6 +214,7 @@ void main() {
           'name': 'Loop Goal Designer',
           'agent_name': 'designer',
           'state': 'active',
+          'workspace_id': 'ws-e2e',
           'created_at':
               DateTime.now().subtract(const Duration(minutes: 20)).toIso8601String(),
           'updated_at':
@@ -221,7 +224,8 @@ void main() {
           'id': 'sess-mvp-2',
           'name': 'Bug Fixer Worker',
           'agent_name': 'fixer',
-          'state': 'idle',
+          'state': 'starting',
+          'workspace_id': 'ws-e2e',
           'created_at':
               DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(),
           'updated_at':
@@ -341,7 +345,7 @@ void main() {
         expect(find.text('fixer'), findsOneWidget);
 
         expect(find.text('active'), findsOneWidget);
-        expect(find.text('idle'), findsOneWidget);
+        expect(find.text('starting'), findsOneWidget);
 
         // Verify filter chips work on the live list
         await tester.tap(find.byKey(const Key('filter_chip_active')));
@@ -423,8 +427,20 @@ void main() {
         // Settle after async prompt dispatch and transcript refresh
         await tester.pumpAndSettle();
 
-        // Verify prompt was dispatched to the mock daemon adapter
+        // Verify prompt was dispatched to the mock daemon adapter through the
+        // workspace-scoped endpoint only.
         expect(mockAdapter.receivedPrompts, contains(newPrompt));
+        expect(
+          mockAdapter.requestedPaths,
+          contains('/api/workspaces/ws-e2e/sessions/sess-mvp-1/prompt'),
+        );
+        expect(
+          mockAdapter.requestedPaths.where(
+            (path) => RegExp(r'^/api/sessions/[^/]+/(prompt|approve|stream|history)$')
+                .hasMatch(path),
+          ),
+          isEmpty,
+        );
 
         // Verify agent response is rendered in the chat transcript
         expect(
