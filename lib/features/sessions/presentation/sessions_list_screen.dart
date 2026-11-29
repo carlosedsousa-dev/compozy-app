@@ -5,7 +5,6 @@ import '../../../core/presentation/widgets/compozy_empty_state.dart';
 import '../../../core/presentation/widgets/compozy_error_state.dart';
 import '../../../core/presentation/widgets/compozy_skeleton.dart';
 import '../../../core/theme/compozy_theme.dart';
-import '../../connection/presentation/connection_banner.dart';
 import '../data/session_repository_impl.dart';
 import '../domain/models/session.dart';
 import 'session_chat_screen.dart';
@@ -47,19 +46,11 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
     final palette = context.palette;
     final selectedFilter = ref.watch(sessionFilterProvider);
     final sessionsAsync = ref.watch(sessionsProvider);
-    final isOnline = ref.watch(connectionStatusProvider).value ?? true;
 
     return Scaffold(
       backgroundColor: palette.desk,
       body: Column(
         children: [
-          // Connection banner if offline
-          if (!isOnline)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: ConnectionBanner(),
-            ),
-
           // Search Field
           _buildSearchField(palette),
 

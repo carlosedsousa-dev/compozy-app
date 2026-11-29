@@ -5,7 +5,6 @@ import '../../../core/presentation/widgets/compozy_empty_state.dart';
 import '../../../core/presentation/widgets/compozy_error_state.dart';
 import '../../../core/presentation/widgets/compozy_skeleton.dart';
 import '../../../core/theme/compozy_theme.dart';
-import '../../connection/presentation/connection_banner.dart';
 import '../data/automation_repository_impl.dart';
 import 'automation_detail_sheet.dart';
 import 'widgets/automation_card.dart';
@@ -30,20 +29,12 @@ class AutomationsScreen extends ConsumerWidget {
     final triggersAsync = ref.watch(automationTriggersProvider);
     final schedulerAsync = ref.watch(automationSchedulerProvider);
     final activeSegment = ref.watch(automationSegmentProvider);
-    final isOnline = ref.watch(connectionStatusProvider).value ?? true;
 
     return Scaffold(
       backgroundColor: palette.desk,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Connection banner when offline
-          if (!isOnline)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: ConnectionBanner(),
-            ),
-
           // Header with Title and counts
           _buildHeader(context, jobsAsync, triggersAsync),
 

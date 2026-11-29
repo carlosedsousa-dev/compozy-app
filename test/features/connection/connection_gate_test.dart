@@ -4,10 +4,37 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:compozy_app/core/presentation/app_shell.dart';
+import 'package:compozy_app/core/presentation/workspace_catalog.dart';
 import 'package:compozy_app/core/settings/settings.dart';
 import 'package:compozy_app/core/settings/settings_repository.dart';
+import 'package:compozy_app/features/agents/data/agents_repository_provider.dart';
+import 'package:compozy_app/features/automations/data/automation_repository_impl.dart';
+import 'package:compozy_app/features/connection/presentation/connection_banner.dart';
 import 'package:compozy_app/features/connection/presentation/connection_gate.dart';
 import 'package:compozy_app/features/connection/presentation/daemon_setup_screen.dart';
+import 'package:compozy_app/features/loops/data/loop_repository_impl.dart';
+import 'package:compozy_app/features/sessions/data/session_repository_impl.dart';
+
+List<Override> _shellOverrides() {
+  return [
+    sessionsProvider.overrideWith((ref) => Future.value(const [])),
+    loopsProvider.overrideWith((ref) => Future.value(const [])),
+    agentsPresenceProvider.overrideWith((ref) => Future.value(const [])),
+    automationJobsProvider.overrideWith((ref) => Future.value(const [])),
+    automationTriggersProvider.overrideWith((ref) => Future.value(const [])),
+    automationSchedulerProvider.overrideWith(
+      (ref) => Future.value(const SchedulerStatus()),
+    ),
+    workspaceCatalogProvider.overrideWith(
+      (ref) async => const [
+        WorkspaceSummary(id: 'ws_test', name: 'Test Workspace'),
+      ],
+    ),
+    connectionReportProvider.overrideWith(
+      (ref) async => const ConnectionReport.online(),
+    ),
+  ];
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +56,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             settingsRepositoryProvider.overrideWithValue(repository),
+            ..._shellOverrides(),
           ],
           child: const MaterialApp(
             home: ConnectionGate(),
@@ -51,6 +79,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             settingsRepositoryProvider.overrideWithValue(repository),
+            ..._shellOverrides(),
             settingsProvider.overrideWith(
               (ref) => SettingsNotifier(
                 repository,
@@ -80,6 +109,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             settingsRepositoryProvider.overrideWithValue(repository),
+            ..._shellOverrides(),
             settingsProvider.overrideWith(
               (ref) => SettingsNotifier(
                 repository,
@@ -122,6 +152,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             settingsRepositoryProvider.overrideWithValue(repository),
+            ..._shellOverrides(),
             settingsProvider.overrideWith(
               (ref) => SettingsNotifier(
                 repository,
@@ -173,6 +204,45 @@ void main() {
       // Confirmed connection persisted in settings
       final savedSettings = await repository.loadSettings();
       expect(savedSettings.hasConfirmedConnection, isTrue);
+    });
+
+    testWidgets('5. Disconnect clears confirmation and returns to setup',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'compozy_confirmed_connection': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final repository = SettingsRepository(preferences: prefs);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            settingsRepositoryProvider.overrideWithValue(repository),
+            ..._shellOverrides(),
+          ],
+          child: const MaterialApp(
+            home: ConnectionGate(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppNavigationShell), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('app_connection_pill')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('connection_modal')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('connection_modal_disconnect')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('connection_disconnect_confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DaemonSetupScreen), findsOneWidget);
+      expect(find.byType(AppNavigationShell), findsNothing);
+      final savedSettings = await repository.loadSettings();
+      expect(savedSettings.hasConfirmedConnection, isFalse);
     });
   });
 }

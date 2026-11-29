@@ -19,7 +19,7 @@ void main() {
   });
 
   group('DaemonSetupScreen', () {
-    testWidgets('Candidate shortcuts fill the URL field', (tester) async {
+    testWidgets('renders no connection shortcut chips', (tester) async {
       await tester.pumpWidget(
         const ProviderScope(
           child: MaterialApp(
@@ -29,21 +29,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap Localhost candidate shortcut
-      await tester.tap(find.byKey(const Key('candidate_localhost')));
-      await tester.pumpAndSettle();
+      expect(find.text('Connection shortcuts'), findsNothing);
+      expect(find.byKey(const Key('candidate_emulator')), findsNothing);
+      expect(find.byKey(const Key('candidate_localhost')), findsNothing);
 
+      // The daemon-address input remains the way to configure the address.
       final urlFieldFinder = find.byKey(const Key('daemon_setup_url_field'));
       expect(urlFieldFinder, findsOneWidget);
-
-      final textField = tester.widget<TextFormField>(urlFieldFinder);
-      expect(textField.controller?.text, equals('http://localhost:2123'));
-
-      // Tap Emulator candidate shortcut
-      await tester.tap(find.byKey(const Key('candidate_emulator')));
+      await tester.enterText(urlFieldFinder, 'http://127.0.0.1:9999');
       await tester.pumpAndSettle();
-
-      expect(textField.controller?.text, equals('http://10.0.2.2:2123'));
+      final textField = tester.widget<TextFormField>(urlFieldFinder);
+      expect(textField.controller?.text, equals('http://127.0.0.1:9999'));
     });
 
     testWidgets('Test connection success displays connected status, persists URL + confirmation on continue', (tester) async {

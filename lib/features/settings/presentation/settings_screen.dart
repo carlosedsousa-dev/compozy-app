@@ -538,8 +538,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              const ConnectionBanner.compact(),
             ],
           ),
           const SizedBox(height: 12),
@@ -969,7 +967,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               fontSize: 13,
             ),
             decoration: InputDecoration(
-              hintText: 'e.g. compozy-app or ws_3e99e4fe517eb344',
+              hintText: 'Workspace id from GET /api/workspaces',
               hintStyle: TextStyle(
                 color: palette.subtle,
                 fontSize: 13,

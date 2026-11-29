@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/compozy_theme.dart';
@@ -6,56 +7,126 @@ import '../theme/theme_mode_toggle.dart';
 import '../../features/agents/presentation/agents_screen.dart';
 import '../../features/automations/presentation/automations_screen.dart';
 import '../../features/connection/presentation/connection_banner.dart';
+import '../../features/connection/presentation/connection_status_modal.dart';
 import '../../features/loops/presentation/loops_catalog_screen.dart';
 import '../../features/sessions/presentation/sessions_list_screen.dart';
 import 'compozy_feedback.dart';
+import 'workspace_catalog.dart';
 import 'workspace_menu_sheet.dart';
 
 /// Responsive application shell adapting between mobile (< 600dp)
 /// and tablet/desktop (>= 600dp) environments, strictly mirroring
 /// CompozyOS visual guidelines (lockup-dark.png, lockup-light.png, hero.jpg, board.jpg).
-class AppNavigationShell extends StatefulWidget {
-  final String workspaceName;
-
-  const AppNavigationShell({
-    super.key,
-    this.workspaceName = 'compozy-app',
-  });
+///
+/// The header carries the single connection affordance (status pill) and the
+/// workspace identity resolved from the daemon — never a fabricated name.
+class AppNavigationShell extends ConsumerStatefulWidget {
+  const AppNavigationShell({super.key});
 
   @override
-  State<AppNavigationShell> createState() => _AppNavigationShellState();
+  ConsumerState<AppNavigationShell> createState() => _AppNavigationShellState();
 }
 
-class _AppNavigationShellState extends State<AppNavigationShell> {
+class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
+    with SingleTickerProviderStateMixin {
+  static const _tabTransitionDuration = Duration(milliseconds: 220);
+
   int _selectedIndex = 0;
+  final Set<int> _visitedIndices = <int>{0};
+  late final AnimationController _tabTransition;
+  late final Animation<double> _tabFade;
+  late final Animation<Offset> _tabSlide;
+  bool _workspacePickerScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabTransition = AnimationController(
+      vsync: this,
+      duration: _tabTransitionDuration,
+      value: 1,
+    );
+    final curve = CurvedAnimation(
+      parent: _tabTransition,
+      curve: Curves.easeOutCubic,
+    );
+    _tabFade = Tween<double>(begin: 0.55, end: 1).animate(curve);
+    _tabSlide = Tween<Offset>(
+      begin: const Offset(0, 0.012),
+      end: Offset.zero,
+    ).animate(curve);
+  }
+
+  @override
+  void dispose() {
+    _tabTransition.dispose();
+    super.dispose();
+  }
 
   void _onItemTapped(int index) {
+    if (index == _selectedIndex) return;
+    compozyHaptic();
     setState(() {
       _selectedIndex = index;
+      _visitedIndices.add(index);
     });
+    _tabTransition.forward(from: 0);
   }
 
   void _openWorkspaceMenu() {
     compozyHaptic();
-    WorkspaceMenuSheet.show(
-      context,
-      workspaceName: widget.workspaceName,
-    );
+    WorkspaceMenuSheet.show(context);
+  }
+
+  /// When the daemon reports several workspaces and none is stored, open the
+  /// menu with the real list once. Dismissing keeps the neutral header label.
+  void _maybePromptWorkspacePicker(ActiveWorkspace? active) {
+    if (active?.needsSelection != true) {
+      _workspacePickerScheduled = false;
+      return;
+    }
+    if (_workspacePickerScheduled) return;
+    _workspacePickerScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      WorkspaceMenuSheet.show(context);
+    });
   }
 
   Widget _buildBody() {
-    switch (_selectedIndex) {
-      case 0:
-        return const SessionsListScreen();
-      case 1:
-        return const AgentsScreen();
-      case 2:
-        return const LoopsCatalogScreen();
-      case 3:
-        return const AutomationsScreen();
-      default:
-        return const SessionsListScreen();
-    }
+    final screens = <Widget>[
+      const SessionsListScreen(),
+      const AgentsScreen(),
+      const LoopsCatalogScreen(),
+      const AutomationsScreen(),
+    ];
+
+    // Screens are mounted on first visit and then kept alive, so each tab
+    // preserves its scroll position and local state without mounting every
+    // daemon-backed screen at launch.
+    return IndexedStack(
+      index: _selectedIndex,
+      children: [
+        for (var index = 0; index < screens.length; index++)
+          TickerMode(
+            enabled: index == _selectedIndex,
+            child: _visitedIndices.contains(index)
+                ? screens[index]
+                : const SizedBox.shrink(),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildAnimatedBody() {
+    return FadeTransition(
+      key: const Key('app_tab_transition'),
+      opacity: _tabFade,
+      child: SlideTransition(
+        position: _tabSlide,
+        child: _buildBody(),
+      ),
+    );
   }
 
   @override
@@ -76,6 +147,9 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
             systemStatusBarContrastEnforced: false,
           );
 
+    final activeWorkspace = ref.watch(activeWorkspaceProvider);
+    _maybePromptWorkspacePicker(activeWorkspace.value);
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
       child: LayoutBuilder(
@@ -83,19 +157,30 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
           final isMobile = constraints.maxWidth < 600;
 
           if (isMobile) {
-            return _buildMobileLayout(constraints);
+            return _buildMobileLayout(constraints, activeWorkspace);
           } else {
-            return _buildDesktopLayout();
+            return _buildDesktopLayout(activeWorkspace);
           }
         },
       ),
     );
   }
 
-  PreferredSizeWidget _buildTopAppBar() {
+  String _workspaceLabel(AsyncValue<ActiveWorkspace> activeWorkspace) {
+    return activeWorkspace.when(
+      data: (active) => active.label,
+      loading: () => 'Loading workspace…',
+      error: (_, _) => 'No workspace selected',
+    );
+  }
+
+  PreferredSizeWidget _buildTopAppBar(
+    AsyncValue<ActiveWorkspace> activeWorkspace,
+  ) {
     final palette = context.palette;
     final textScaler = MediaQuery.textScalerOf(context);
     final toolbarHeight = textScaler.scale(52.0).clamp(52.0, 72.0);
+    final workspaceLabel = _workspaceLabel(activeWorkspace);
 
     return PreferredSize(
       preferredSize: Size.fromHeight(toolbarHeight),
@@ -112,7 +197,8 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
           elevation: 0,
           titleSpacing: 8,
           title: Semantics(
-            label: 'Workspace menu for ${widget.workspaceName}',
+            label: 'Workspace menu',
+            hint: workspaceLabel,
             button: true,
             child: Tooltip(
               message: 'Open workspace menu',
@@ -168,7 +254,8 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              widget.workspaceName,
+                              workspaceLabel,
+                              key: const Key('app_workspace_name'),
                               style: TextStyle(
                                 color: palette.fgStrong,
                                 fontSize: 15,
@@ -192,12 +279,15 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
               ),
             ),
           ),
-          actions: const [
-            ThemeModeToggle(key: Key('app_shell_theme_toggle')),
+          actions: [
+            const ThemeModeToggle(key: Key('app_shell_theme_toggle')),
             Padding(
-              padding: EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 12),
               child: Center(
-                child: ConnectionBanner.compact(),
+                child: ConnectionStatusPill(
+                  key: const Key('app_connection_pill'),
+                  onTap: () => showConnectionStatusModal(context),
+                ),
               ),
             ),
           ],
@@ -206,7 +296,10 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
     );
   }
 
-  Widget _buildMobileLayout(BoxConstraints constraints) {
+  Widget _buildMobileLayout(
+    BoxConstraints constraints,
+    AsyncValue<ActiveWorkspace> activeWorkspace,
+  ) {
     final palette = context.palette;
     final textScaler = MediaQuery.textScalerOf(context);
     final scale = textScaler.scale(1.0);
@@ -216,8 +309,8 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
 
     return Scaffold(
       backgroundColor: palette.desk,
-      appBar: _buildTopAppBar(),
-      body: _buildBody(),
+      appBar: _buildTopAppBar(activeWorkspace),
+      body: _buildAnimatedBody(),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: palette.canvas,
@@ -287,12 +380,12 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
     );
   }
 
-  Widget _buildDesktopLayout() {
+  Widget _buildDesktopLayout(AsyncValue<ActiveWorkspace> activeWorkspace) {
     final palette = context.palette;
 
     return Scaffold(
       backgroundColor: palette.desk,
-      appBar: _buildTopAppBar(),
+      appBar: _buildTopAppBar(activeWorkspace),
       body: Row(
         children: [
           Container(
@@ -333,7 +426,7 @@ class _AppNavigationShellState extends State<AppNavigationShell> {
               ],
             ),
           ),
-          Expanded(child: _buildBody()),
+          Expanded(child: _buildAnimatedBody()),
         ],
       ),
     );

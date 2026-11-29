@@ -4,61 +4,72 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/health_checker.dart';
 import '../../../../core/theme/compozy_theme.dart';
 
-/// Provider for checking connection health against CompozyOS daemon.
-final connectionStatusProvider = FutureProvider<bool>((ref) async {
+/// Latest daemon reachability result, including the failure detail.
+class ConnectionReport {
+  final bool isOnline;
+  final String? error;
+
+  const ConnectionReport.online()
+      : isOnline = true,
+        error = null;
+
+  const ConnectionReport.offline(this.error) : isOnline = false;
+
+  @override
+  String toString() =>
+      'ConnectionReport(isOnline: $isOnline, error: $error)';
+}
+
+/// Single source of truth for daemon connectivity.
+///
+/// The health checker retains the failure detail, so the connection surfaces
+/// can explain an outage instead of only showing a red dot.
+final connectionReportProvider = FutureProvider<ConnectionReport>((ref) async {
   final healthChecker = ref.watch(healthCheckerProvider);
-  return healthChecker.checkHealth();
+  final isOnline = await healthChecker.checkHealth();
+  if (isOnline) return const ConnectionReport.online();
+  return ConnectionReport.offline(
+    healthChecker.lastError ?? 'The daemon did not respond.',
+  );
 });
 
-/// Connection banner/badge widget showing daemon connectivity state.
-/// Supports both compact pill mode (for Top AppBar) and full banner mode.
-class ConnectionBanner extends ConsumerWidget {
-  final bool? isOnline;
-  final VoidCallback? onRetry;
-  final bool compact;
-  final String? errorMessage;
+/// Boolean view of [connectionReportProvider], kept for existing consumers.
+final connectionStatusProvider = FutureProvider<bool>((ref) async {
+  final report = await ref.watch(connectionReportProvider.future);
+  return report.isOnline;
+});
 
-  const ConnectionBanner({
+/// The only connection status affordance: a compact pill for the shell header.
+///
+/// Unknown state renders as a neutral "Checking…" — it is never reported as
+/// offline. Tapping opens the connection details modal via [onTap].
+class ConnectionStatusPill extends ConsumerWidget {
+  final VoidCallback? onTap;
+
+  const ConnectionStatusPill({
     super.key,
-    this.isOnline,
-    this.onRetry,
-    this.compact = false,
-    this.errorMessage,
+    this.onTap,
   });
-
-  const ConnectionBanner.compact({
-    super.key,
-    this.isOnline,
-    this.onRetry,
-    this.errorMessage,
-  }) : compact = true;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // If explicit isOnline is provided, use it; otherwise read provider.
-    final bool resolvedOnline;
-    if (isOnline != null) {
-      resolvedOnline = isOnline!;
-    } else {
-      final asyncStatus = ref.watch(connectionStatusProvider);
-      resolvedOnline = asyncStatus.value ?? false;
-    }
-
-    if (compact) {
-      return _buildCompact(context, ref, resolvedOnline);
-    }
-
-    return _buildFullBanner(context, ref, resolvedOnline);
-  }
-
-  Widget _buildCompact(BuildContext context, WidgetRef ref, bool online) {
     final palette = context.palette;
-    final statusColor = online ? palette.success : palette.danger;
-    final label = online ? 'online' : 'offline';
+    final asyncReport = ref.watch(connectionReportProvider);
 
-    final pillWidget = Container(
-      key: Key(online ? 'connection_pill_online' : 'connection_pill_offline'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    final bool isChecking = asyncReport.isLoading;
+    final bool isOnline = asyncReport.value?.isOnline ?? false;
+    final statusColor = isChecking
+        ? palette.muted
+        : (isOnline ? palette.success : palette.danger);
+    final label = isChecking ? 'Checking…' : (isOnline ? 'online' : 'offline');
+    final key = isChecking
+        ? 'connection_pill_checking'
+        : (isOnline ? 'connection_pill_online' : 'connection_pill_offline');
+
+    final pill = Container(
+      key: Key(key),
+      constraints: const BoxConstraints(minHeight: 36),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: palette.card,
         borderRadius: CompozyRadius.pill,
@@ -88,160 +99,25 @@ class ConnectionBanner extends ConsumerWidget {
       ),
     );
 
-    if (online) {
-      return Semantics(
-        label: 'Daemon connected (online)',
-        child: pillWidget,
-      );
-    }
+    final semanticsLabel = isChecking
+        ? 'Checking daemon connection'
+        : (isOnline
+            ? 'Daemon connected (online). Opens connection details.'
+            : 'Daemon disconnected (offline). Opens connection details.');
 
     return Semantics(
-      label: 'Daemon disconnected (offline). Tap to retry connection.',
-      button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: CompozyRadius.pill,
-          onTap: () {
-            if (onRetry != null) {
-              onRetry!();
-            }
-            ref.invalidate(connectionStatusProvider);
-          },
-          child: pillWidget,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFullBanner(BuildContext context, WidgetRef ref, bool online) {
-    final palette = context.palette;
-
-    if (online) {
-      return Container(
-        key: const Key('connection_banner_online'),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: palette.card,
-          borderRadius: CompozyRadius.input,
-          border: Border.all(color: palette.line, width: 1),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: palette.success,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Connected',
-              style: TextStyle(
-                color: palette.success,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '(online)',
-              style: TextStyle(
-                color: palette.muted,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // Offline / error banner
-    return Container(
-      key: const Key('connection_banner_offline'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: CompozyRadius.input,
-        border: Border.all(color: palette.danger, width: 1),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(
-              color: palette.danger,
-              shape: BoxShape.circle,
-            ),
+      label: semanticsLabel,
+      button: onTap != null,
+      child: Tooltip(
+        message: 'Connection details',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: CompozyRadius.pill,
+            onTap: onTap,
+            child: pill,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Disconnected',
-                      style: TextStyle(
-                        color: palette.danger,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '(offline)',
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  errorMessage ??
-                      'Daemon unreachable at http://localhost:2123',
-                  style: TextStyle(
-                    color: palette.muted,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton(
-            key: const Key('connection_retry_button'),
-            onPressed: () {
-              if (onRetry != null) {
-                onRetry!();
-              }
-              ref.invalidate(connectionStatusProvider);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: palette.primary,
-              foregroundColor: palette.primaryInk,
-              elevation: 0,
-              minimumSize: const Size(64, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: const RoundedRectangleBorder(
-                borderRadius: CompozyRadius.pill,
-              ),
-            ),
-            child: const Text(
-              'Retry',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -665,20 +665,25 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // Verify offline pill and offline banner
+        // Single status affordance: the header pill, with no full-width banner.
         expect(find.byKey(const Key('connection_pill_offline')), findsOneWidget);
         expect(find.text('offline'), findsOneWidget);
         final offlineText = tester.widget<Text>(find.text('offline'));
         expect(offlineText.style?.color, CompozyColors.danger);
+        expect(find.byKey(const Key('connection_banner_offline')), findsNothing);
 
-        expect(find.byKey(const Key('connection_banner_offline')), findsOneWidget);
-        expect(find.text('Disconnected'), findsOneWidget);
+        // The pill opens the connection details modal with the retained error.
+        await tester.tap(find.byKey(const Key('app_connection_pill')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('connection_modal')), findsOneWidget);
+        expect(find.byKey(const Key('connection_modal_error')), findsOneWidget);
 
-        // Bring daemon back online
+        // Bring daemon back online and re-probe from the modal.
         mockAdapter.isOnline = true;
-
-        // Tap connection retry button
-        await tester.tap(find.byKey(const Key('connection_retry_button')));
+        await tester.tap(find.byKey(const Key('connection_modal_retry')));
+        await tester.pumpAndSettle();
+        expect(find.text('Online'), findsWidgets);
+        await tester.tap(find.byKey(const Key('connection_modal_close')));
         await tester.pumpAndSettle();
 
         // Verify connection transitioned to online

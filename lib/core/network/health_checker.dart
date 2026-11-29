@@ -18,8 +18,17 @@ class HealthChecker {
   final String _baseUrl;
   final bool? isAndroid;
 
+  /// Failure detail from the most recent [checkHealth] probe.
+  ///
+  /// Cleared when a probe succeeds so the UI can explain the current outage
+  /// without inventing a message.
+  String? _lastError;
+
   /// The active base URL being checked.
   String get baseUrl => apiClient?.baseUrl ?? _baseUrl;
+
+  /// Human-readable detail for the most recent failed probe, if any.
+  String? get lastError => _lastError;
 
   HealthChecker({
     this.apiClient,
@@ -58,23 +67,65 @@ class HealthChecker {
   /// Performs a health check against the CompozyOS daemon OpenAPI endpoint.
   ///
   /// Returns `true` if the daemon responds with HTTP 200, `false` otherwise.
+  /// The failure detail is retained in [lastError] for connection surfaces.
   Future<bool> checkHealth() async {
     if (apiClient != null) {
       try {
         final response = await apiClient!.get('/api/openapi.json');
-        return response.isNotEmpty;
-      } on CompozyApiException {
+        if (response.isNotEmpty) {
+          _lastError = null;
+          return true;
+        }
+        _lastError = 'The daemon returned an empty health response.';
+        return false;
+      } on CompozyApiException catch (e) {
+        _lastError = _describeApiException(e);
         return false;
       } catch (_) {
+        _lastError = 'The daemon returned an unexpected health response.';
         return false;
       }
     }
 
     try {
       final response = await _dio.get<dynamic>('/api/openapi.json');
-      return response.statusCode == 200;
-    } catch (_) {
+      if (response.statusCode == 200) {
+        _lastError = null;
+        return true;
+      }
+      _lastError =
+          'Unexpected response from the daemon (HTTP ${response.statusCode}).';
       return false;
+    } on DioException catch (e) {
+      _lastError = _describeDioException(e);
+      return false;
+    } catch (_) {
+      _lastError = 'Could not reach $baseUrl.';
+      return false;
+    }
+  }
+
+  String _describeApiException(CompozyApiException error) {
+    final status = error.statusCode;
+    if (status != null && !error.message.contains('HTTP $status')) {
+      return '${error.message} (HTTP $status)';
+    }
+    return error.message;
+  }
+
+  String _describeDioException(DioException error) {
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return 'Timed out connecting to $baseUrl.';
+      case DioExceptionType.connectionError:
+        return 'Could not reach $baseUrl. Check that the daemon is running.';
+      case DioExceptionType.badResponse:
+        return 'Unexpected response from the daemon '
+            '(HTTP ${error.response?.statusCode}).';
+      default:
+        return error.message ?? 'Could not reach $baseUrl.';
     }
   }
 }

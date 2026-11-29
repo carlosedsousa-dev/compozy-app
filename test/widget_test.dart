@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:compozy_app/core/presentation/workspace_catalog.dart';
 import 'package:compozy_app/core/settings/settings.dart';
 import 'package:compozy_app/core/settings/settings_repository.dart';
 import 'package:compozy_app/features/agents/data/agents_repository_provider.dart';
@@ -51,6 +52,14 @@ List<Override> _createOverrides() {
       (ref) => Future.value(const SchedulerStatus()),
     ),
     connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+    connectionReportProvider.overrideWith(
+      (ref) async => const ConnectionReport.online(),
+    ),
+    workspaceCatalogProvider.overrideWith(
+      (ref) async => const [
+        WorkspaceSummary(id: 'ws_design', name: 'Design Workspace'),
+      ],
+    ),
     settingsRepositoryProvider.overrideWithValue(settingsRepo),
     settingsProvider.overrideWith((ref) => SettingsNotifier(settingsRepo)),
   ];
@@ -72,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify workspace title in app bar
-    expect(find.text('compozy-app'), findsOneWidget);
+    expect(find.text('Design Workspace'), findsOneWidget);
 
     // Verify BottomNavigationBar is used on mobile
     expect(find.byType(BottomNavigationBar), findsOneWidget);
@@ -121,7 +130,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify workspace title in app bar
-    expect(find.text('compozy-app'), findsOneWidget);
+    expect(find.text('Design Workspace'), findsOneWidget);
 
     // Verify NavigationRail is used on desktop/tablet
     expect(find.byType(NavigationRail), findsOneWidget);

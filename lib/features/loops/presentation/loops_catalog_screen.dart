@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/presentation/widgets/compozy_empty_state.dart';
 import '../../../core/presentation/widgets/compozy_error_state.dart';
 import '../../../core/theme/compozy_theme.dart';
-import '../../connection/presentation/connection_banner.dart';
 import '../data/loop_repository_impl.dart';
 import '../domain/loop_definition.dart';
 import 'run_loop_sheet.dart';
@@ -31,20 +30,12 @@ class LoopsCatalogScreen extends ConsumerWidget {
     final loopsAsync = ref.watch(loopsProvider);
     final filteredAsync = ref.watch(filteredLoopsProvider);
     final selectedCategory = ref.watch(loopCategoryFilterProvider);
-    final isOnline = ref.watch(connectionStatusProvider).value ?? true;
 
     return Scaffold(
       backgroundColor: palette.desk,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Connection banner when offline
-          if (!isOnline)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: ConnectionBanner(),
-            ),
-
           // Header
           _buildHeader(context, loopsAsync),
 

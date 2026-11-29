@@ -13,9 +13,9 @@ import '../../../core/theme/compozy_theme.dart';
 
 /// Screen displayed when no confirmed connection exists to the CompozyOS daemon.
 ///
-/// Prompts the user to configure and verify connectivity with their local daemon,
-/// offering candidate shortcuts (Android emulator loopback, localhost), inline validation,
-/// test-connection verification, and an offline continuation bypass.
+/// Prompts the user to configure and verify connectivity with their local daemon:
+/// daemon-address input, inline validation, test-connection verification, and an
+/// offline continuation bypass.
 class DaemonSetupScreen extends ConsumerStatefulWidget {
   final VoidCallback? onContinueOffline;
   final VoidCallback? onConnected;
@@ -72,12 +72,6 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
     _urlController.removeListener(_onUrlChanged);
     _urlController.dispose();
     super.dispose();
-  }
-
-  void _selectCandidate(String url) {
-    compozyHaptic();
-    _urlController.text = url;
-    _formKey.currentState?.validate();
   }
 
   String? _validateUrl(String? value) {
@@ -379,39 +373,6 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Candidate Shortcuts Header
-                    Text(
-                      'Connection shortcuts',
-                      style: TextStyle(
-                        color: palette.subtle,
-                        fontSize: textScaler.scale(12),
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Candidate 1: Android Emulator
-                    _buildCandidateTile(
-                      key: const Key('candidate_emulator'),
-                      icon: Icons.phone_android_outlined,
-                      label: 'Android emulator · 10.0.2.2:2123',
-                      targetUrl: 'http://10.0.2.2:2123',
-                      palette: palette,
-                      textScaler: textScaler,
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Candidate 2: Localhost
-                    _buildCandidateTile(
-                      key: const Key('candidate_localhost'),
-                      icon: Icons.computer_outlined,
-                      label: 'This computer · localhost:2123',
-                      targetUrl: 'http://localhost:2123',
-                      palette: palette,
-                      textScaler: textScaler,
-                    ),
-
                     // Android-only helper text
                     if (_isAndroid) ...[
                       const SizedBox(height: 16),
@@ -672,68 +633,6 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                   ],
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCandidateTile({
-    required Key key,
-    required IconData icon,
-    required String label,
-    required String targetUrl,
-    required CompozyPalette palette,
-    required TextScaler textScaler,
-  }) {
-    final isSelected = _urlController.text.trim() == targetUrl;
-
-    return Semantics(
-      button: true,
-      label: 'Fill in $label',
-      child: Material(
-        color: isSelected ? palette.surface2 : palette.card,
-        borderRadius: CompozyRadius.input,
-        child: InkWell(
-          key: key,
-          onTap: () => _selectCandidate(targetUrl),
-          borderRadius: CompozyRadius.input,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: CompozyRadius.input,
-              border: Border.all(
-                color: isSelected ? palette.lineStrong : palette.line,
-                width: 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: isSelected ? palette.fgStrong : palette.muted,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: isSelected ? palette.fgStrong : palette.fg,
-                      fontSize: textScaler.scale(13),
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-                if (isSelected)
-                  Icon(
-                    Icons.check,
-                    size: 16,
-                    color: palette.fgStrong,
-                  ),
-              ],
             ),
           ),
         ),

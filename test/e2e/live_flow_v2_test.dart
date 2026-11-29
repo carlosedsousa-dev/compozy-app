@@ -384,7 +384,7 @@ void main() {
           const Settings(
             baseUrl: 'http://localhost:2123',
             apiToken: 'initial-v2-token',
-            activeWorkspaceId: 'ws-initial',
+            activeWorkspaceId: 'ws-e2e-v2',
             themeMode: ThemeMode.dark,
             hasConfirmedConnection: true,
           ),

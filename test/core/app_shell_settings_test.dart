@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:compozy_app/core/presentation/app_shell.dart';
+import 'package:compozy_app/core/presentation/workspace_catalog.dart';
 import 'package:compozy_app/core/settings/settings.dart';
 import 'package:compozy_app/core/settings/settings_repository.dart';
 import 'package:compozy_app/core/theme/compozy_theme.dart';
@@ -40,7 +41,12 @@ class _MockSettingsRepository implements SettingsRepository {
   }
 }
 
-List<Override> _createOverrides(_MockSettingsRepository repo) {
+List<Override> _createOverrides(
+  _MockSettingsRepository repo, {
+  List<WorkspaceSummary> workspaces = const [
+    WorkspaceSummary(id: 'ws_design', name: 'Design Workspace'),
+  ],
+}) {
   return [
     sessionsProvider.overrideWith((ref) => Future.value(const [])),
     loopsProvider.overrideWith((ref) => Future.value(const [])),
@@ -53,6 +59,10 @@ List<Override> _createOverrides(_MockSettingsRepository repo) {
     settingsRepositoryProvider.overrideWithValue(repo),
     settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
     connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+    connectionReportProvider.overrideWith(
+      (ref) async => const ConnectionReport.online(),
+    ),
+    workspaceCatalogProvider.overrideWith((ref) async => workspaces),
   ];
 }
 
@@ -111,9 +121,16 @@ void main() {
 
         // Workspace menu sheet is displayed with identity, connection, theme toggle, and settings row
         expect(find.byKey(const Key('workspace_menu_sheet')), findsOneWidget);
-        expect(find.text('compozy-app'), findsWidgets);
-        expect(find.text('Connection'), findsOneWidget);
+        expect(find.text('Design Workspace'), findsWidgets);
         expect(find.text('Appearance'), findsOneWidget);
+        // The connection status is only in the shell header, never duplicated here.
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('workspace_menu_sheet')),
+            matching: find.byType(ConnectionStatusPill),
+          ),
+          findsNothing,
+        );
         expect(find.byKey(const Key('workspace_menu_settings_button')), findsOneWidget);
 
         // Tap Settings row in workspace menu sheet
@@ -216,8 +233,8 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // Starts on Sessions (index 0)
-        expect(find.byType(SessionsListScreen), findsOneWidget);
+        // Starts on Sessions (index 0); other tabs are not mounted yet.
+        expect(find.byType(SessionsListScreen).hitTestable(), findsOneWidget);
         expect(find.byType(AgentsScreen), findsNothing);
         expect(find.byType(LoopsCatalogScreen), findsNothing);
         expect(find.byType(AutomationsScreen), findsNothing);
@@ -225,26 +242,26 @@ void main() {
         // Switch to Agents (index 1)
         await tester.tap(find.text('Agents'));
         await tester.pumpAndSettle();
-        expect(find.byType(AgentsScreen), findsOneWidget);
-        expect(find.byType(SessionsListScreen), findsNothing);
+        expect(find.byType(AgentsScreen).hitTestable(), findsOneWidget);
+        expect(find.byType(SessionsListScreen).hitTestable(), findsNothing);
 
         // Switch to Loops (index 2)
         await tester.tap(find.text('Loops'));
         await tester.pumpAndSettle();
-        expect(find.byType(LoopsCatalogScreen), findsOneWidget);
-        expect(find.byType(AgentsScreen), findsNothing);
+        expect(find.byType(LoopsCatalogScreen).hitTestable(), findsOneWidget);
+        expect(find.byType(AgentsScreen).hitTestable(), findsNothing);
 
         // Switch to Automations (index 3)
         await tester.tap(find.text('Automations'));
         await tester.pumpAndSettle();
-        expect(find.byType(AutomationsScreen), findsOneWidget);
-        expect(find.byType(LoopsCatalogScreen), findsNothing);
+        expect(find.byType(AutomationsScreen).hitTestable(), findsOneWidget);
+        expect(find.byType(LoopsCatalogScreen).hitTestable(), findsNothing);
 
         // Switch back to Sessions (index 0)
         await tester.tap(find.text('Sessions'));
         await tester.pumpAndSettle();
-        expect(find.byType(SessionsListScreen), findsOneWidget);
-        expect(find.byType(AutomationsScreen), findsNothing);
+        expect(find.byType(SessionsListScreen).hitTestable(), findsOneWidget);
+        expect(find.byType(AutomationsScreen).hitTestable(), findsNothing);
       },
     );
 
@@ -298,6 +315,109 @@ void main() {
           ),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'several daemon workspaces open the picker and the choice persists',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final repo = _MockSettingsRepository();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _createOverrides(
+              repo,
+              workspaces: const [
+                WorkspaceSummary(id: 'ws_alpha', name: 'compozy'),
+                WorkspaceSummary(id: 'ws_beta', name: 'compozy-app'),
+              ],
+            ),
+            child: const MaterialApp(
+              home: AppNavigationShell(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Neutral header, then the real list (name + id) in the workspace menu.
+        final headerName = tester.widget<Text>(
+          find.byKey(const Key('app_workspace_name')),
+        );
+        expect(headerName.data, 'Select workspace');
+        expect(find.byKey(const Key('workspace_menu_sheet')), findsOneWidget);
+        expect(find.text('compozy'), findsOneWidget);
+        expect(find.text('ws_alpha'), findsOneWidget);
+        expect(find.text('compozy-app'), findsOneWidget);
+        expect(find.text('ws_beta'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('workspace_option_ws_beta')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('workspace_menu_sheet')), findsNothing);
+        expect(find.text('compozy-app'), findsOneWidget);
+        expect(repo.cachedSettings?.activeWorkspaceId, 'ws_beta');
+      },
+    );
+
+    testWidgets(
+      'tab changes animate instead of hard-cutting and preserve per-tab state',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final repo = _MockSettingsRepository();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _createOverrides(repo),
+            child: const MaterialApp(
+              home: AppNavigationShell(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Seed local state on the first tab.
+        await tester.enterText(
+          find.byKey(const Key('sessions_search_field')),
+          'alpha',
+        );
+        await tester.pump();
+
+        // Switch tabs: the new screen is visible while the transition runs.
+        await tester.tap(find.text('Agents'));
+        await tester.pump();
+
+        expect(find.byType(AgentsScreen).hitTestable(), findsOneWidget);
+        final transition = tester.widget<FadeTransition>(
+          find.byKey(const Key('app_tab_transition')),
+        );
+        expect(transition.opacity.value, lessThan(1.0));
+
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(transition.opacity.value, greaterThan(0.55));
+        expect(transition.opacity.value, lessThan(1.0));
+
+        await tester.pumpAndSettle();
+        expect(transition.opacity.value, 1.0);
+
+        // Returning to the first tab keeps its local state.
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomNavigationBar),
+            matching: find.text('Sessions'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final searchField = tester.widget<TextField>(
+          find.byKey(const Key('sessions_search_field')),
+        );
+        expect(searchField.controller?.text, 'alpha');
       },
     );
   });

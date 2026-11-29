@@ -1,55 +1,50 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/connection/presentation/connection_banner.dart';
-import '../../features/settings/presentation/settings_screen.dart';
 import '../settings/settings_repository.dart';
 import '../theme/compozy_theme.dart';
 import '../theme/theme_mode_toggle.dart';
 import 'compozy_feedback.dart';
+import 'settings_route.dart';
+import 'workspace_catalog.dart';
 
-/// Modal bottom sheet surface presenting workspace identity, connection health,
-/// theme mode preferences, and navigation access to SettingsScreen.
+/// Modal surface presenting the real workspace identity (and, when several
+/// exist, the daemon's workspace list), theme mode, and navigation to Settings.
+///
+/// Connection status intentionally lives only in the shell header pill.
 class WorkspaceMenuSheet extends ConsumerWidget {
-  final String workspaceName;
-  final String? workspaceId;
-
-  const WorkspaceMenuSheet({
-    super.key,
-    required this.workspaceName,
-    this.workspaceId,
-  });
+  const WorkspaceMenuSheet({super.key});
 
   /// Presents the [WorkspaceMenuSheet] as a theme-aware modal bottom sheet.
-  static Future<void> show(
-    BuildContext context, {
-    required String workspaceName,
-    String? workspaceId,
-  }) {
+  static Future<void> show(BuildContext context) {
     compozyHaptic();
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => WorkspaceMenuSheet(
-        workspaceName: workspaceName,
-        workspaceId: workspaceId,
-      ),
+      builder: (_) => const WorkspaceMenuSheet(),
     );
+  }
+
+  Future<void> _selectWorkspace(
+    BuildContext context,
+    WidgetRef ref,
+    WorkspaceSummary workspace,
+  ) async {
+    compozyHaptic();
+    await ref.read(settingsProvider.notifier).updateActiveWorkspaceId(workspace.id);
+    if (context.mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final settings = ref.watch(settingsProvider);
-
-    final resolvedWorkspaceId = workspaceId ??
-        (settings.activeWorkspaceId != null &&
-                settings.activeWorkspaceId!.trim().isNotEmpty
-            ? settings.activeWorkspaceId!.trim()
-            : (workspaceName == 'compozy-app'
-                ? 'ws_3e99e4fe517eb344'
-                : 'ws_${workspaceName.toLowerCase()}'));
+    final activeAsync = ref.watch(activeWorkspaceProvider);
+    final active = activeAsync.value;
+    final workspaces = active?.available ?? const <WorkspaceSummary>[];
 
     return Container(
       key: const Key('workspace_menu_sheet'),
@@ -62,204 +57,296 @@ class WorkspaceMenuSheet extends ConsumerWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Drag handle affordance
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: palette.lineStrong,
-                    borderRadius: CompozyRadius.pill,
-                  ),
-                ),
-              ),
-
-              // 1. Workspace identity: name + id (monospace, muted)
-              Row(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+          ),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: palette.surface2,
-                      borderRadius: CompozyRadius.input,
-                      border: Border.all(color: palette.line, width: 1),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        Icons.workspaces_outlined,
-                        size: 18,
-                        color: palette.fgStrong,
+                  // Drag handle affordance
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: palette.lineStrong,
+                        borderRadius: CompozyRadius.pill,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+
+                  _buildIdentity(context, activeAsync, active),
+                  const SizedBox(height: 16),
+
+                  if (workspaces.length > 1) ...[
+                    Divider(height: 1, thickness: 1, color: palette.lineSoft),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Workspaces',
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Column(
+                      key: const Key('workspace_menu_list'),
                       children: [
-                        Text(
-                          workspaceName,
-                          style: TextStyle(
-                            color: palette.fgStrong,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
+                        for (final workspace in workspaces) ...[
+                          _WorkspaceOption(
+                            workspace: workspace,
+                            isSelected: workspace.id ==
+                                (active?.workspace?.id ??
+                                    settings.activeWorkspaceId),
+                            onTap: () =>
+                                _selectWorkspace(context, ref, workspace),
                           ),
-                          overflow: TextOverflow.ellipsis,
+                          if (workspace != workspaces.last)
+                            const SizedBox(height: 6),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  Divider(height: 1, thickness: 1, color: palette.lineSoft),
+                  const SizedBox(height: 16),
+
+                  // Theme selector
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Appearance',
+                        style: TextStyle(
+                          color: palette.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      const ThemeModeToggle.segmented(),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Divider(height: 1, thickness: 1, color: palette.lineSoft),
+                  const SizedBox(height: 12),
+
+                  // Settings row that closes the sheet and pushes SettingsScreen
+                  Semantics(
+                    label: 'Open Settings',
+                    button: true,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: const Key('workspace_menu_settings_button'),
+                        borderRadius: CompozyRadius.input,
+                        onTap: () {
+                          compozyHaptic();
+                          final navigator = Navigator.of(context);
+                          navigator.pop();
+                          navigator.push(compozySettingsRoute());
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.tune, size: 20, color: palette.fg),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Settings',
+                                    style: TextStyle(
+                                      color: palette.fgStrong,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right,
+                                  size: 20,
+                                  color: palette.muted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIdentity(
+    BuildContext context,
+    AsyncValue<ActiveWorkspace> activeAsync,
+    ActiveWorkspace? active,
+  ) {
+    final palette = context.palette;
+    final workspace = active?.workspace;
+
+    final String title;
+    final String? subtitle;
+    if (activeAsync.isLoading) {
+      title = 'Loading workspace…';
+      subtitle = null;
+    } else if (workspace != null) {
+      title = workspace.displayName;
+      subtitle = workspace.displayName == workspace.id ? null : workspace.id;
+    } else if (active?.needsSelection == true) {
+      title = 'Select workspace';
+      subtitle = 'Several workspaces are available. Choose one to continue.';
+    } else {
+      title = 'No workspace selected';
+      subtitle = 'The daemon has not reported any workspaces.';
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: palette.surface2,
+            borderRadius: CompozyRadius.input,
+            border: Border.all(color: palette.line, width: 1),
+          ),
+          child: Center(
+            child: Icon(
+              Icons.workspaces_outlined,
+              size: 18,
+              color: palette.fgStrong,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                key: const Key('workspace_menu_name'),
+                style: TextStyle(
+                  color: palette.fgStrong,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.2,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  key: const Key('workspace_menu_id'),
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    color: palette.muted,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WorkspaceOption extends StatelessWidget {
+  final WorkspaceSummary workspace;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _WorkspaceOption({
+    required this.workspace,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: 'Use workspace ${workspace.displayName}',
+      child: Material(
+        color: isSelected ? palette.surface2 : palette.card,
+        borderRadius: CompozyRadius.input,
+        child: InkWell(
+          key: Key('workspace_option_${workspace.id}'),
+          onTap: onTap,
+          borderRadius: CompozyRadius.input,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: CompozyRadius.input,
+              border: Border.all(
+                color: isSelected ? palette.lineStrong : palette.line,
+                width: 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        workspace.displayName,
+                        style: TextStyle(
+                          color: palette.fgStrong,
+                          fontSize: 13.5,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (workspace.displayName != workspace.id) ...[
                         const SizedBox(height: 2),
                         Text(
-                          resolvedWorkspaceId,
+                          workspace.id,
                           style: TextStyle(
                             fontFamily: 'monospace',
                             color: palette.muted,
-                            fontSize: 12,
+                            fontSize: 11,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Divider(height: 1, thickness: 1, color: palette.lineSoft),
-              const SizedBox(height: 16),
-
-              // 2. Connection state (online/offline)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Connection',
-                    style: TextStyle(
-                      color: palette.fg,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const ConnectionBanner.compact(),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Divider(height: 1, thickness: 1, color: palette.lineSoft),
-              const SizedBox(height: 16),
-
-              // 3. Theme selector using ThemeModeToggle.segmented
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Appearance',
-                    style: TextStyle(
-                      color: palette.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const ThemeModeToggle.segmented(),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Divider(height: 1, thickness: 1, color: palette.lineSoft),
-              const SizedBox(height: 12),
-
-              // 4. Settings row that closes sheet and pushes SettingsScreen
-              Semantics(
-                label: 'Open Settings',
-                button: true,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    key: const Key('workspace_menu_settings_button'),
-                    borderRadius: CompozyRadius.input,
-                    onTap: () {
-                      compozyHaptic();
-                      Navigator.of(context).pop();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (routeContext) {
-                            final routePalette = routeContext.palette;
-                            return Scaffold(
-                              backgroundColor: routePalette.desk,
-                              appBar: AppBar(
-                                backgroundColor: routePalette.canvas,
-                                elevation: 0,
-                                leading: IconButton(
-                                  key: const Key('settings_back_button'),
-                                  icon: Icon(Icons.arrow_back, color: routePalette.fg),
-                                  tooltip: 'Back',
-                                  constraints: const BoxConstraints(
-                                    minWidth: 48,
-                                    minHeight: 48,
-                                  ),
-                                  onPressed: () {
-                                    compozyHaptic();
-                                    Navigator.of(routeContext).pop();
-                                  },
-                                ),
-                                title: Text(
-                                  'Settings',
-                                  style: TextStyle(
-                                    color: routePalette.fgStrong,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                bottom: PreferredSize(
-                                  preferredSize: const Size.fromHeight(1),
-                                  child: Container(color: routePalette.line, height: 1),
-                                ),
-                              ),
-                              body: const SettingsScreen(),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.tune, size: 20, color: palette.fg),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                'Settings',
-                                style: TextStyle(
-                                  color: palette.fgStrong,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            Icon(
-                              Icons.chevron_right,
-                              size: 20,
-                              color: palette.muted,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
                 ),
-              ),
-            ],
+                if (isSelected)
+                  Icon(Icons.check, size: 18, color: palette.fgStrong),
+              ],
+            ),
           ),
         ),
       ),
