@@ -9,6 +9,7 @@ import '../data/loop_repository_impl.dart';
 import '../domain/loop_definition.dart';
 import 'run_loop_sheet.dart';
 import 'widgets/loop_card.dart';
+import 'widgets/loop_status_pill.dart';
 
 export 'run_loop_sheet.dart';
 export 'widgets/loop_card.dart';
@@ -443,6 +444,14 @@ class LoopDetailsSheet extends StatelessWidget {
                           category: loop.categoryDisplay,
                           loopName: loop.name,
                         ),
+                        if (loop.lastRunStatus?.trim().isNotEmpty ?? false) ...[
+                          const SizedBox(width: 6),
+                          LoopStatusPill(
+                            status: loop.lastRunStatus!,
+                            loopName: loop.name,
+                            keyPrefix: 'loop_details_last_run_status',
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -653,6 +662,27 @@ class LoopDetailsSheet extends StatelessWidget {
               ),
             ),
           ],
+          if (loop.iterationCap != null || loop.onExhausted != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (loop.iterationCap != null)
+                  _ContractFactChip(
+                    key: const Key('loop_details_iteration_cap'),
+                    label: 'Iteration Cap',
+                    value: '${loop.iterationCap}',
+                  ),
+                if (loop.onExhausted != null)
+                  _ContractFactChip(
+                    key: const Key('loop_details_on_exhausted'),
+                    label: 'On Exhausted',
+                    value: loop.onExhausted!,
+                  ),
+              ],
+            ),
+          ],
         ],
       ],
     );
@@ -785,6 +815,54 @@ class LoopDetailsSheet extends StatelessWidget {
             }).toList(),
           ),
       ],
+    );
+  }
+}
+
+/// Compact contract fact (iteration cap, exhausted behavior) rendered as a pill.
+class _ContractFactChip extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _ContractFactChip({
+    super.key,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: palette.surface2,
+        borderRadius: CompozyRadius.pill,
+        border: Border.all(color: palette.line, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: palette.muted,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              color: palette.fgStrong,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

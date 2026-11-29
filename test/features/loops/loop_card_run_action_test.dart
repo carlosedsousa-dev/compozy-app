@@ -151,5 +151,65 @@ void main() {
       expect(find.byKey(const Key('run_loop_bottom_sheet')), findsOneWidget);
       expect(find.text('Run council'), findsOneWidget);
     });
+
+    testWidgets('renders exhausted and stalled last-run pills with distinct colours',
+        (tester) async {
+      const exhaustedLoop = LoopDefinition(
+        name: 'council',
+        category: 'Engineering',
+        description: 'Exhausted loop',
+        lastRunStatus: 'exhausted',
+      );
+      const stalledLoop = LoopDefinition(
+        name: 'overnight',
+        category: 'Automation',
+        description: 'Stalled loop',
+        lastRunStatus: 'stalled',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CompozyTheme.darkTheme,
+          home: const Scaffold(
+            body: Column(
+              children: [
+                LoopCard(loop: exhaustedLoop),
+                LoopCard(loop: stalledLoop),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('loop_last_run_status_council')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('loop_last_run_status_overnight')),
+        findsOneWidget,
+      );
+      expect(find.text('exhausted'), findsOneWidget);
+      expect(find.text('stalled'), findsOneWidget);
+      expect(find.text('unknown'), findsNothing);
+
+      final exhaustedText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('loop_last_run_status_council')),
+          matching: find.text('exhausted'),
+        ),
+      );
+      final stalledText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('loop_last_run_status_overnight')),
+          matching: find.text('stalled'),
+        ),
+      );
+
+      expect(exhaustedText.style?.color, equals(CompozyPalette.dark.warning));
+      expect(stalledText.style?.color, equals(CompozyPalette.dark.accent));
+    });
   });
 }

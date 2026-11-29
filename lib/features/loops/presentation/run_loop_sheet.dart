@@ -7,10 +7,11 @@ import '../../../core/presentation/compozy_feedback.dart';
 import '../../../core/theme/compozy_theme.dart';
 import '../data/loop_repository_impl.dart';
 import '../domain/repositories/loop_repository.dart';
+import 'widgets/loop_status_pill.dart';
 
 /// Modal bottom sheet for configuring and dispatching a CompozyOS Loop run.
 /// Parses loop inputs dynamically, validates required and JSON parameters live,
-/// and dispatches POST /api/loops/run to the daemon.
+/// and dispatches the run to the daemon in the active workspace.
 class RunLoopSheet extends ConsumerStatefulWidget {
   final LoopDefinition loop;
   final LoopRepository? repository;
@@ -523,6 +524,13 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
   Widget _buildResultView(BuildContext context) {
     final palette = context.palette;
     final result = _result!;
+    final outcome = result.outcome;
+    final outcomeColor = loopOutcomeColor(context, outcome);
+    final isDegraded = outcome == LoopRunOutcome.exhausted ||
+        outcome == LoopRunOutcome.stalled ||
+        outcome == LoopRunOutcome.failed ||
+        outcome == LoopRunOutcome.blocked ||
+        outcome == LoopRunOutcome.cancelled;
 
     return Column(
       key: const Key('run_loop_success_banner'),
@@ -533,22 +541,24 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            color: palette.success.withValues(alpha: 0.12),
+            color: outcomeColor.withValues(alpha: 0.12),
             shape: BoxShape.circle,
             border: Border.all(
-              color: palette.success.withValues(alpha: 0.3),
+              color: outcomeColor.withValues(alpha: 0.3),
               width: 1,
             ),
           ),
           child: Icon(
-            Icons.check_circle_outline,
-            color: palette.success,
+            loopOutcomeIcon(outcome),
+            color: outcomeColor,
             size: 32,
           ),
         ),
         const SizedBox(height: 16),
         Text(
-          'Loop Execution Dispatched',
+          _resultTitle(outcome),
+          key: const Key('run_loop_result_title'),
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: palette.fgStrong,
             fontSize: 16,
@@ -557,10 +567,10 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
         ),
         const SizedBox(height: 6),
         Text(
-          'The daemon has accepted the execution request.',
+          _resultSubtitle(result),
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: palette.muted,
+            color: isDegraded ? outcomeColor : palette.muted,
             fontSize: 13,
           ),
         ),
@@ -588,10 +598,29 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
               _buildResultRow(
                 context: context,
                 label: 'Status',
-                value: result.status,
+                value: result.displayStatus,
                 valueKey: const Key('run_loop_result_status'),
-                badgeColor: palette.success,
+                badgeColor: outcomeColor,
               ),
+              if (result.iterationCap != null) ...[
+                Divider(color: palette.line, height: 24),
+                _buildResultRow(
+                  context: context,
+                  label: 'Iteration Cap',
+                  value: '${result.iterationCap}',
+                  valueKey: const Key('run_loop_result_iteration_cap'),
+                  monospace: true,
+                ),
+              ],
+              if (result.onExhausted != null) ...[
+                Divider(color: palette.line, height: 24),
+                _buildResultRow(
+                  context: context,
+                  label: 'On Exhausted',
+                  value: result.onExhausted!,
+                  valueKey: const Key('run_loop_result_on_exhausted'),
+                ),
+              ],
               if (result.loopName != null) ...[
                 Divider(color: palette.line, height: 24),
                 _buildResultRow(
@@ -631,6 +660,47 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
         ),
       ],
     );
+  }
+
+  String _resultTitle(LoopRunOutcome outcome) {
+    switch (outcome) {
+      case LoopRunOutcome.exhausted:
+        return 'Loop Iteration Cap Reached';
+      case LoopRunOutcome.stalled:
+        return 'Loop Run Stalled';
+      case LoopRunOutcome.failed:
+        return 'Loop Run Failed';
+      case LoopRunOutcome.blocked:
+        return 'Loop Run Blocked';
+      case LoopRunOutcome.cancelled:
+        return 'Loop Run Cancelled';
+      case LoopRunOutcome.queued:
+      case LoopRunOutcome.running:
+      case LoopRunOutcome.done:
+      case LoopRunOutcome.noOp:
+      case LoopRunOutcome.unknown:
+        return 'Loop Execution Dispatched';
+    }
+  }
+
+  String _resultSubtitle(LoopRunResult result) {
+    switch (result.outcome) {
+      case LoopRunOutcome.exhausted:
+        return 'The run reached its iteration cap before completing. '
+            'Review the loop contract and inputs before running it again.';
+      case LoopRunOutcome.stalled:
+        return 'The daemon stopped the run because it stopped making progress.';
+      case LoopRunOutcome.failed:
+      case LoopRunOutcome.blocked:
+      case LoopRunOutcome.cancelled:
+      case LoopRunOutcome.noOp:
+      case LoopRunOutcome.unknown:
+        return 'The daemon reported "${result.displayStatus}" for this run.';
+      case LoopRunOutcome.queued:
+      case LoopRunOutcome.running:
+      case LoopRunOutcome.done:
+        return 'The daemon has accepted the execution request.';
+    }
   }
 
   Widget _buildResultRow({

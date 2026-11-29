@@ -4,6 +4,7 @@ import '../../../../core/presentation/widgets/compozy_skeleton.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/loop_definition.dart';
 import '../run_loop_sheet.dart';
+import 'loop_status_pill.dart';
 
 /// Visual card representing one Loop definition in the catalog, strictly mirroring loops.jpg.
 /// Includes metadata, tags, and a prominent "Run Loop" inverted monochrome action pill.
@@ -89,6 +90,14 @@ class LoopCard extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (loop.lastRunStatus?.trim().isNotEmpty ?? false) ...[
+                                LoopStatusPill(
+                                  status: loop.lastRunStatus!,
+                                  loopName: loop.name,
+                                  keyPrefix: 'loop_last_run_status',
+                                ),
+                                const SizedBox(width: 6),
+                              ],
                               if (loop.inputs.isNotEmpty) ...[
                                 Container(
                                   padding: const EdgeInsets.symmetric(

@@ -64,6 +64,7 @@ class _E2EMockHttpAdapterV2 implements HttpClientAdapter {
   final List<String> receivedPrompts = [];
   final List<Map<String, dynamic>> receivedApprovals = [];
   final List<Map<String, dynamic>> receivedLoopRuns = [];
+  final List<String> receivedLoopRunPaths = [];
   final List<String> requestedPaths = [];
 
   _E2EMockHttpAdapterV2({
@@ -187,28 +188,71 @@ class _E2EMockHttpAdapterV2 implements HttpClientAdapter {
       );
     }
 
-    // 7. Loops catalog: GET /api/loops or /api/workspaces/:ws/loops
+    // 7. Loops catalog: GET /api/loops (all workspaces) or workspace-scoped
     if (path == '/api/loops' || RegExp(r'^/api/workspaces/[^/]+/loops$').hasMatch(path)) {
       return ResponseBody.fromString(
-        jsonEncode({'loops': loops}),
+        jsonEncode({'entries': loops}),
         200,
         headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
       );
     }
 
-    // 8. Run loop: POST /api/loops/run or /api/workspaces/:ws/loops/run
-    final runLoopRegex = RegExp(r'^/api/(?:workspaces/[^/]+/)?loops/run$');
-    if (runLoopRegex.hasMatch(path) && options.method.toUpperCase() == 'POST') {
+    // 7b. Workspaces: GET /api/workspaces
+    if (path == '/api/workspaces' && options.method.toUpperCase() == 'GET') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'workspaces': [
+            {
+              'id': 'ws-e2e-v2',
+              'name': 'compozy-app',
+              'root_dir': '/tmp/compozy-app',
+            },
+          ],
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+      );
+    }
+
+    // 7c. Loop detail: GET /api/workspaces/:ws/loops/:name
+    final loopDetailRegex = RegExp(r'^/api/workspaces/([^/]+)/loops/([^/]+)$');
+    final loopDetailMatch = loopDetailRegex.firstMatch(path);
+    if (loopDetailMatch != null && options.method.toUpperCase() == 'GET') {
+      final name = loopDetailMatch.group(2)!;
+      final found = loops.where((loop) => loop['name'] == name).toList();
+      if (found.isEmpty) {
+        return ResponseBody.fromString(
+          jsonEncode({'error': 'loop_not_found', 'message': 'Loop not found'}),
+          404,
+          headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+        );
+      }
+      return ResponseBody.fromString(
+        jsonEncode({'loop': found.first}),
+        200,
+        headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+      );
+    }
+
+    // 8. Run loop: POST /api/workspaces/:ws/loops/:name/run
+    final runLoopRegex = RegExp(r'^/api/workspaces/([^/]+)/loops/([^/]+)/run$');
+    final runLoopMatch = runLoopRegex.firstMatch(path);
+    if (runLoopMatch != null && options.method.toUpperCase() == 'POST') {
+      final loopName = runLoopMatch.group(2)!;
       dynamic body = options.data;
       if (body is String) body = jsonDecode(body);
       final payload = body is Map ? Map<String, dynamic>.from(body) : <String, dynamic>{};
       receivedLoopRuns.add(payload);
+      receivedLoopRunPaths.add(path);
 
       return ResponseBody.fromString(
         jsonEncode({
-          'run_id': 'run-loop-8831',
-          'status': 'queued',
-          'loop_name': payload['name'] ?? payload['loop_name'] ?? 'implement-tasks',
+          'run': {
+            'id': 'run-loop-8831',
+            'status': 'queued',
+            'loop_name': loopName,
+            'contract': {'iteration_cap': 50, 'on_exhausted': 'halt'},
+          },
         }),
         200,
         headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
@@ -617,18 +661,35 @@ void main() {
         await tester.tap(find.byKey(const Key('run_loop_submit_button')));
         await tester.pumpAndSettle();
 
-        // Verify request received by mock daemon
+        // Verify request received by mock daemon on the workspace-scoped URL
         expect(mockAdapter.receivedLoopRuns.length, equals(1));
-        expect(mockAdapter.receivedLoopRuns.first['name'], equals('implement-tasks'));
+        expect(
+          mockAdapter.receivedLoopRunPaths.single,
+          equals('/api/workspaces/ws-compozy-v2/loops/implement-tasks/run'),
+        );
+        expect(
+          mockAdapter.receivedLoopRuns.first.containsKey('name'),
+          isFalse,
+          reason: 'the loop name must travel in the URL path, not the body',
+        );
+        expect(
+          mockAdapter.receivedLoopRuns.first.containsKey('loop_name'),
+          isFalse,
+        );
         expect(
           (mockAdapter.receivedLoopRuns.first['inputs'] as Map)['slug'],
           equals('compozy-app-v2'),
         );
 
-        // Verify result screen rendered
+        // Verify result screen rendered, including the contract iteration cap
         expect(find.byKey(const Key('run_loop_success_banner')), findsOneWidget);
         expect(find.text('run-loop-8831'), findsOneWidget);
         expect(find.text('queued'), findsOneWidget);
+        expect(
+          find.byKey(const Key('run_loop_result_iteration_cap')),
+          findsOneWidget,
+        );
+        expect(find.text('50'), findsOneWidget);
 
         // Dismiss sheet
         await tester.tap(find.byKey(const Key('run_loop_done_button')));

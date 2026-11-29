@@ -12,6 +12,11 @@ class _MockLoopRepository implements LoopRepository {
   String? lastSubmittedLoopName;
   bool shouldThrow = false;
   String errorMessage = 'Failed to launch loop';
+  LoopRunResult result = const LoopRunResult(
+    runId: 'run-loop-8831',
+    status: 'queued',
+    loopName: 'implement-tasks',
+  );
 
   @override
   Future<List<LoopDefinition>> getLoops() async => [];
@@ -33,11 +38,7 @@ class _MockLoopRepository implements LoopRepository {
       throw Exception(errorMessage);
     }
 
-    return const LoopRunResult(
-      runId: 'run-loop-8831',
-      status: 'queued',
-      loopName: 'implement-tasks',
-    );
+    return result;
   }
 }
 
@@ -230,7 +231,7 @@ void main() {
     });
 
     testWidgets(
-        'submits valid inputs, calls POST /api/loops/run, and displays resulting run ID and status (US-007.AC-2)',
+        'submits valid inputs, calls the workspace-scoped run endpoint, and displays resulting run ID and status (US-007.AC-2)',
         (tester) async {
       final mockRepo = _MockLoopRepository();
       LoopRunResult? completedResult;
@@ -402,6 +403,100 @@ void main() {
 
       expect(find.text('Discard parameter changes?'), findsNothing);
       expect(find.byKey(const Key('run_loop_bottom_sheet')), findsOneWidget);
+    });
+
+    testWidgets(
+        'renders exhausted as a first-class outcome with iteration cap (not unknown)',
+        (tester) async {
+      final mockRepo = _MockLoopRepository()
+        ..result = const LoopRunResult(
+          runId: 'run-exhausted-12',
+          status: 'exhausted',
+          loopName: 'quick-verify',
+          iterationCap: 50,
+          onExhausted: 'halt',
+        );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            loopRepositoryProvider.overrideWithValue(mockRepo),
+          ],
+          child: MaterialApp(
+            theme: CompozyTheme.darkTheme,
+            home: const Scaffold(
+              body: RunLoopSheet(loop: testLoopWithoutInputs),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('run_loop_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loop Iteration Cap Reached'), findsOneWidget);
+      expect(find.byKey(const Key('run_loop_result_status')), findsOneWidget);
+      expect(find.text('exhausted'), findsOneWidget);
+      expect(find.text('unknown'), findsNothing);
+
+      final statusText = tester.widget<Text>(
+        find.byKey(const Key('run_loop_result_status')),
+      );
+      expect(statusText.style?.color, equals(CompozyPalette.dark.warning));
+
+      // Iteration cap is surfaced with its exhausted behavior.
+      expect(
+        find.byKey(const Key('run_loop_result_iteration_cap')),
+        findsOneWidget,
+      );
+      expect(find.text('50'), findsOneWidget);
+      expect(
+        find.byKey(const Key('run_loop_result_on_exhausted')),
+        findsOneWidget,
+      );
+      expect(find.text('halt'), findsOneWidget);
+    });
+
+    testWidgets('renders stalled as a distinct first-class outcome',
+        (tester) async {
+      final mockRepo = _MockLoopRepository()
+        ..result = const LoopRunResult(
+          runId: 'run-stalled-13',
+          status: 'stalled',
+          loopName: 'quick-verify',
+        );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            loopRepositoryProvider.overrideWithValue(mockRepo),
+          ],
+          child: MaterialApp(
+            theme: CompozyTheme.darkTheme,
+            home: const Scaffold(
+              body: RunLoopSheet(loop: testLoopWithoutInputs),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('run_loop_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loop Run Stalled'), findsOneWidget);
+      expect(find.text('stalled'), findsOneWidget);
+      expect(find.text('unknown'), findsNothing);
+
+      final statusText = tester.widget<Text>(
+        find.byKey(const Key('run_loop_result_status')),
+      );
+      expect(statusText.style?.color, equals(CompozyPalette.dark.accent));
+      expect(
+        find.byKey(const Key('run_loop_result_iteration_cap')),
+        findsNothing,
+      );
     });
   });
 }

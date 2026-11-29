@@ -176,10 +176,73 @@ class _E2EMockHttpAdapter implements HttpClientAdapter {
       );
     }
 
-    // 6. Loops catalog: GET /api/loops
-    if (path == '/api/loops') {
+    // 6. Loops catalog: GET /api/loops (all workspaces) or workspace-scoped
+    if (path == '/api/loops' ||
+        RegExp(r'^/api/workspaces/[^/]+/loops$').hasMatch(path)) {
       return ResponseBody.fromString(
-        jsonEncode({'loops': loops}),
+        jsonEncode({'entries': loops}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
+    // 6b. Workspaces: GET /api/workspaces
+    if (path == '/api/workspaces') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'workspaces': [
+            {
+              'id': 'ws-e2e',
+              'name': 'compozy-app',
+              'root_dir': '/tmp/compozy-app',
+            },
+          ],
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
+    // 7. Loop detail: GET /api/workspaces/:ws/loops/:name
+    final loopDetailRegex = RegExp(r'^/api/workspaces/[^/]+/loops/([^/]+)$');
+    final loopDetailMatch = loopDetailRegex.firstMatch(path);
+    if (loopDetailMatch != null) {
+      final name = loopDetailMatch.group(1)!;
+      final found = loops.where((loop) => loop['name'] == name).toList();
+      if (found.isEmpty) {
+        return ResponseBody.fromString(
+          jsonEncode({'error': 'loop_not_found', 'message': 'Loop not found'}),
+          404,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return ResponseBody.fromString(
+        jsonEncode({'loop': found.first}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
+    // 8. Run loop: POST /api/workspaces/:ws/loops/:name/run
+    final runLoopRegex = RegExp(r'^/api/workspaces/[^/]+/loops/([^/]+)/run$');
+    final runLoopMatch = runLoopRegex.firstMatch(path);
+    if (runLoopMatch != null && options.method.toUpperCase() == 'POST') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'run': {
+            'id': 'run-loop-8831',
+            'status': 'queued',
+            'loop_name': runLoopMatch.group(1),
+          },
+        }),
         200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],

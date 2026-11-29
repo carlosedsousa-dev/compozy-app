@@ -466,5 +466,64 @@ void main() {
       expect(tappedLoop?.name, 'council');
       expect(find.byKey(const Key('loop_details_bottom_sheet')), findsNothing);
     });
+
+    testWidgets('renders iteration cap, exhausted behavior and last run status',
+        (tester) async {
+      const loop = LoopDefinition(
+        name: 'capped-loop',
+        category: 'Engineering',
+        description: 'Loop with a declared iteration cap.',
+        contract: {
+          'goal': 'Finish within the cap',
+          'definition_of_done': 'Done before the cap is exhausted',
+          'iteration_cap': 12,
+          'on_exhausted': 'halt',
+        },
+        lastRunStatus: 'exhausted',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            loopsProvider.overrideWith((ref) => Future.value(const [loop])),
+            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+          ],
+          child: MaterialApp(
+            theme: CompozyTheme.darkTheme,
+            home: const LoopsCatalogScreen(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // The card surfaces the last run outcome instead of hiding it.
+      expect(
+        find.byKey(const Key('loop_last_run_status_capped-loop')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('capped-loop'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('loop_details_bottom_sheet')), findsOneWidget);
+      expect(
+        find.byKey(const Key('loop_details_iteration_cap')),
+        findsOneWidget,
+      );
+      expect(find.text('Iteration Cap'), findsOneWidget);
+      expect(find.text('12'), findsOneWidget);
+      expect(
+        find.byKey(const Key('loop_details_on_exhausted')),
+        findsOneWidget,
+      );
+      expect(find.text('On Exhausted'), findsOneWidget);
+      expect(find.text('halt'), findsOneWidget);
+      expect(
+        find.byKey(const Key('loop_details_last_run_status_capped-loop')),
+        findsOneWidget,
+      );
+      expect(find.text('exhausted'), findsWidgets);
+    });
   });
 }
