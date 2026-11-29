@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/models/session.dart';
 import 'session_badges.dart';
@@ -177,7 +178,7 @@ class SubagentsDrawer extends ConsumerWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              'Subagents Hierarchy',
+                              context.strings.sessionsSubagentsHierarchy,
                               style: TextStyle(
                                 color: palette.fgStrong,
                                 fontSize: 14,
@@ -203,8 +204,12 @@ class SubagentsDrawer extends ConsumerWidget {
                               ),
                               child: Text(
                                 activeCount > 0
-                                    ? '$activeCount active'
-                                    : '${flatItems.length} lanes',
+                                    ? context.strings.sessionsSubagentsActiveCount(
+                                        activeCount,
+                                      )
+                                    : context.strings.sessionsSubagentsLaneCount(
+                                        flatItems.length,
+                                      ),
                                 style: TextStyle(
                                   color: palette.muted,
                                   fontSize: 10,
@@ -218,11 +223,11 @@ class SubagentsDrawer extends ConsumerWidget {
                     ),
                     Semantics(
                       button: true,
-                      label: 'Close Drawer',
+                      label: context.strings.sessionsCloseDrawer,
                       child: IconButton(
                         key: const Key('subagents_drawer_close'),
                         icon: Icon(Icons.close, size: 20, color: palette.fg),
-                        tooltip: 'Close Drawer',
+                        tooltip: context.strings.sessionsCloseDrawer,
                         constraints: const BoxConstraints(
                           minWidth: 48,
                           minHeight: 48,
@@ -271,7 +276,7 @@ class SubagentsDrawer extends ConsumerWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    'Root Session',
+                                    context.strings.sessionsRootSession,
                                     style: TextStyle(
                                       color: palette.muted,
                                       fontSize: 10,
@@ -305,7 +310,7 @@ class SubagentsDrawer extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Text(
-                    'SPAWNED CHILD LANES',
+                    context.strings.sessionsSpawnedChildLanes,
                     style: TextStyle(
                       color: palette.muted,
                       fontSize: 11,
@@ -319,7 +324,7 @@ class SubagentsDrawer extends ConsumerWidget {
               // Main Tree or Empty State
               Expanded(
                 child: flatItems.isEmpty
-                    ? _buildEmptyState(palette)
+                    ? _buildEmptyState(context, palette)
                     : ListView.separated(
                         key: const Key('subagents_list_view'),
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -343,7 +348,7 @@ class SubagentsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildEmptyState(CompozyPalette palette) {
+  Widget _buildEmptyState(BuildContext context, CompozyPalette palette) {
     return Center(
       child: Padding(
         key: const Key('subagents_empty_state'),
@@ -366,7 +371,7 @@ class SubagentsDrawer extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'No Subagents Spawned',
+              context.strings.sessionsNoSubagentsTitle,
               style: TextStyle(
                 color: palette.fgStrong,
                 fontSize: 14,
@@ -375,7 +380,7 @@ class SubagentsDrawer extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'This session has not delegated work to child lanes.',
+              context.strings.sessionsNoSubagentsBody,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: palette.muted,
@@ -474,7 +479,7 @@ class SubagentsDrawer extends ConsumerWidget {
                           borderRadius: CompozyRadius.pill,
                         ),
                         child: Text(
-                          'L${item.depth}',
+                          context.strings.sessionsLaneDepth(item.depth),
                           style: TextStyle(
                             color: palette.muted,
                             fontSize: 10,

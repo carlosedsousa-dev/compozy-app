@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/theme/compozy_theme.dart';
 
 /// Semantic status badge for automation runs and states.
@@ -16,6 +17,7 @@ class AutomationStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final strings = context.strings;
     final normalized = status.toLowerCase();
 
     Color fgColor;
@@ -26,33 +28,33 @@ class AutomationStatusBadge extends StatelessWidget {
       case 'running':
         fgColor = palette.success;
         dotColor = palette.success;
-        text = label ?? 'Running';
+        text = label ?? strings.automationsStatusRunning;
         break;
       case 'completed':
         fgColor = palette.fg;
         dotColor = palette.muted;
-        text = label ?? 'Completed';
+        text = label ?? strings.automationsStatusCompleted;
         break;
       case 'failed':
         fgColor = palette.danger;
         dotColor = palette.danger;
-        text = label ?? 'Failed';
+        text = label ?? strings.automationsStatusFailed;
         break;
       case 'canceled':
       case 'cancelled':
         fgColor = palette.warning;
         dotColor = palette.warning;
-        text = label ?? 'Canceled';
+        text = label ?? strings.automationsStatusCanceled;
         break;
       case 'scheduled':
         fgColor = palette.info;
         dotColor = palette.info;
-        text = label ?? 'Scheduled';
+        text = label ?? strings.automationsStatusScheduled;
         break;
       case 'delegated':
         fgColor = palette.info;
         dotColor = palette.info;
-        text = label ?? 'Delegated';
+        text = label ?? strings.automationsStatusDelegated;
         break;
       default:
         fgColor = palette.muted;
@@ -118,7 +120,9 @@ class AutomationEnabledBadge extends StatelessWidget {
         border: Border.all(color: palette.line, width: 1),
       ),
       child: Text(
-        enabled ? 'Active' : 'Paused',
+        enabled
+            ? context.strings.automationsStatusActive
+            : context.strings.automationsStatusPaused,
         style: TextStyle(
           color: enabled ? palette.fg : palette.muted,
           fontSize: 10,

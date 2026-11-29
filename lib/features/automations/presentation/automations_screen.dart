@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/presentation/widgets/compozy_empty_state.dart';
 import '../../../core/presentation/widgets/compozy_error_state.dart';
 import '../../../core/presentation/widgets/compozy_skeleton.dart';
@@ -86,7 +87,7 @@ class AutomationsScreen extends ConsumerWidget {
       child: Row(
         children: [
           Text(
-            'Automations',
+            context.strings.automationsTitle,
             style: TextStyle(
               color: palette.fgStrong,
               fontSize: textScaler.scale(16),
@@ -129,13 +130,15 @@ class AutomationsScreen extends ConsumerWidget {
     final palette = context.palette;
     final textScaler = MediaQuery.textScalerOf(context);
 
-    final scheduledCount = jobsAsync.maybeWhen(
-      data: (jobs) => ' (${jobs.length})',
-      orElse: () => '',
+    final strings = context.strings;
+    final scheduledLabel = strings.automationsScheduledTab(
+      jobsAsync.maybeWhen(data: (jobs) => jobs.length, orElse: () => null),
     );
-    final triggersCount = triggersAsync.maybeWhen(
-      data: (triggers) => ' (${triggers.length})',
-      orElse: () => '',
+    final triggersLabel = strings.automationsTriggersTab(
+      triggersAsync.maybeWhen(
+        data: (triggers) => triggers.length,
+        orElse: () => null,
+      ),
     );
 
     return Padding(
@@ -154,7 +157,7 @@ class AutomationsScreen extends ConsumerWidget {
               child: Semantics(
                 button: true,
                 selected: activeSegment == 0,
-                label: 'Scheduled automations tab',
+                label: strings.automationsScheduledTabSemantics,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: InkWell(
@@ -176,7 +179,7 @@ class AutomationsScreen extends ConsumerWidget {
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        'Scheduled$scheduledCount',
+                        scheduledLabel,
                         style: TextStyle(
                           color: activeSegment == 0
                               ? palette.fgStrong
@@ -198,7 +201,7 @@ class AutomationsScreen extends ConsumerWidget {
               child: Semantics(
                 button: true,
                 selected: activeSegment == 1,
-                label: 'Event triggers tab',
+                label: strings.automationsTriggersTabSemantics,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: InkWell(
@@ -220,7 +223,7 @@ class AutomationsScreen extends ConsumerWidget {
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        'Triggers$triggersCount',
+                        triggersLabel,
                         style: TextStyle(
                           color: activeSegment == 1
                               ? palette.fgStrong
@@ -251,9 +254,8 @@ class AutomationsScreen extends ConsumerWidget {
       loading: () => _buildLoadingSkeleton(context),
       error: (error, _) => CompozyErrorState(
         key: const Key('automations_error_state'),
-        title: 'Failed to load automations',
-        message:
-            'Unable to connect to the CompozyOS daemon to fetch scheduled automations.',
+        title: context.strings.automationsJobsErrorTitle,
+        message: context.strings.automationsJobsErrorMessage,
         details: error.toString(),
         onRetry: () => ref.invalidate(automationJobsProvider),
       ),
@@ -262,10 +264,9 @@ class AutomationsScreen extends ConsumerWidget {
           return CompozyEmptyState(
             key: const Key('automations_empty_state'),
             icon: Icons.auto_mode_outlined,
-            title: 'No automations configured',
-            message:
-                'Automations run agents or loops on a recurring schedule. You can create them using the Compozy CLI (\'compozy automation jobs create\') or via the desktop app.',
-            actionLabel: 'Refresh',
+            title: context.strings.automationsEmptyTitle,
+            message: context.strings.automationsEmptyMessage,
+            actionLabel: context.strings.automationsRefresh,
             onAction: () => ref.invalidate(automationJobsProvider),
           );
         }
@@ -328,9 +329,8 @@ class AutomationsScreen extends ConsumerWidget {
       loading: () => _buildLoadingSkeleton(context),
       error: (error, _) => CompozyErrorState(
         key: const Key('triggers_error_state'),
-        title: 'Failed to load triggers',
-        message:
-            'Unable to connect to the CompozyOS daemon to fetch event triggers.',
+        title: context.strings.automationsTriggersErrorTitle,
+        message: context.strings.automationsTriggersErrorMessage,
         details: error.toString(),
         onRetry: () => ref.invalidate(automationTriggersProvider),
       ),
@@ -339,10 +339,9 @@ class AutomationsScreen extends ConsumerWidget {
           return CompozyEmptyState(
             key: const Key('triggers_empty_state'),
             icon: Icons.bolt_outlined,
-            title: 'No event triggers',
-            message:
-                'Event triggers execute automations when webhooks or workspace events occur. You can register them via the CLI (\'compozy automation triggers create\') or desktop app.',
-            actionLabel: 'Refresh',
+            title: context.strings.automationsTriggersEmptyTitle,
+            message: context.strings.automationsTriggersEmptyMessage,
+            actionLabel: context.strings.automationsRefresh,
             onAction: () => ref.invalidate(automationTriggersProvider),
           );
         }

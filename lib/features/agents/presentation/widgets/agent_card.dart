@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/models/agent_presence.dart';
 import 'agent_avatar.dart';
@@ -25,7 +26,10 @@ class AgentCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: '${agent.label} agent, status ${presence.status.name}',
+      label: context.strings.agentsCardSemantics(
+        agent.label,
+        presence.status.name,
+      ),
       child: Container(
         key: Key('agent_card_${agent.name}'),
         decoration: BoxDecoration(
@@ -201,7 +205,9 @@ class AgentCard extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
-                                        '${presence.workingSessionsCount} running',
+                                        context.strings.agentsRunningCount(
+                                          presence.workingSessionsCount,
+                                        ),
                                         style: TextStyle(
                                           color: palette.fg,
                                           fontSize: 11,
@@ -235,7 +241,9 @@ class AgentCard extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
-                                        '${presence.waitingSessionsCount} waiting',
+                                        context.strings.agentsWaitingCount(
+                                          presence.waitingSessionsCount,
+                                        ),
                                         style: TextStyle(
                                           color: palette.accent,
                                           fontSize: 11,
@@ -247,7 +255,7 @@ class AgentCard extends StatelessWidget {
                                 ),
                             ] else ...[
                               Text(
-                                'Idle · No active sessions',
+                                context.strings.agentsIdleNoSessions,
                                 style: TextStyle(
                                   color: palette.muted,
                                   fontSize: 12,

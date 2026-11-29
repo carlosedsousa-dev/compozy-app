@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/models/session_stream_event.dart';
 
@@ -62,6 +63,25 @@ class _ToolExecutionPillState extends State<ToolExecutionPill> {
 
   bool get _hasDetails => widget.input != null || widget.output != null;
 
+  String _statusSemantics(BuildContext context) {
+    final strings = context.strings;
+    if (!_hasDetails) {
+      return strings.sessionsToolStatusSemantics(
+        widget.toolName,
+        widget.status,
+      );
+    }
+    return _isExpanded
+        ? strings.sessionsToolStatusExpandedSemantics(
+            widget.toolName,
+            widget.status,
+          )
+        : strings.sessionsToolStatusCollapsedSemantics(
+            widget.toolName,
+            widget.status,
+          );
+  }
+
   String _formatPayload(dynamic payload) {
     if (payload == null) return '';
     if (payload is String) return payload;
@@ -88,8 +108,7 @@ class _ToolExecutionPillState extends State<ToolExecutionPill> {
           Semantics(
             button: _hasDetails,
             expanded: _hasDetails ? _isExpanded : null,
-            label:
-                'tool: ${widget.toolName}, status ${widget.status}${_hasDetails ? (_isExpanded ? ', expanded' : ', collapsed') : ''}',
+            label: _statusSemantics(context),
             child: Material(
               color: Colors.transparent,
               child: ConstrainedBox(
@@ -152,7 +171,7 @@ class _ToolExecutionPillState extends State<ToolExecutionPill> {
 
                           // Monospaced 11sp tool name text
                           Text(
-                            'tool: ${widget.toolName}',
+                            context.strings.sessionsToolLabel(widget.toolName),
                             style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 11,
@@ -219,7 +238,7 @@ class _ToolExecutionPillState extends State<ToolExecutionPill> {
                 children: [
                   if (widget.input != null) ...[
                     Text(
-                      'Input:',
+                      context.strings.sessionsToolInput,
                       style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 10,
@@ -241,7 +260,7 @@ class _ToolExecutionPillState extends State<ToolExecutionPill> {
                     const SizedBox(height: 8),
                   if (widget.output != null) ...[
                     Text(
-                      'Output:',
+                      context.strings.sessionsToolOutput,
                       style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 10,

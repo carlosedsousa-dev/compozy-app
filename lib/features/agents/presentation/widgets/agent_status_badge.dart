@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/models/agent_presence.dart';
 
@@ -13,21 +14,22 @@ class AgentStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final strings = context.strings;
     final Color color;
     final String label;
 
     switch (status) {
       case AgentPresenceStatus.working:
         color = palette.success;
-        label = 'Working';
+        label = strings.agentsStatusWorking;
         break;
       case AgentPresenceStatus.needsYou:
         color = palette.accent;
-        label = 'Needs you';
+        label = strings.agentsStatusNeedsYou;
         break;
       case AgentPresenceStatus.idle:
         color = palette.subtle;
-        label = 'Idle';
+        label = strings.agentsStatusIdle;
         break;
     }
 

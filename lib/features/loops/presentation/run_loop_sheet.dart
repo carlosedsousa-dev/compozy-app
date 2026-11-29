@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/presentation/compozy_feedback.dart';
 import '../../../core/theme/compozy_theme.dart';
 import '../data/loop_repository_impl.dart';
@@ -130,13 +131,13 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
 
       final val = _textControllers[key]?.text.trim() ?? '';
       if (isRequired && val.isEmpty) {
-        return '$key is required';
+        return context.strings.loopsRequiredField(key);
       }
 
       final isNumber = type == 'integer' || type == 'number' || type == 'int';
       if (isNumber && val.isNotEmpty) {
         if (num.tryParse(val) == null) {
-          return '$key must be a valid number';
+          return context.strings.loopsInvalidNumber(key);
         }
       }
 
@@ -145,7 +146,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
         try {
           jsonDecode(val);
         } on FormatException catch (_) {
-          return 'Fix invalid JSON in $key before running';
+          return context.strings.loopsFixInvalidJson(key);
         }
       }
     }
@@ -162,7 +163,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
         backgroundColor: palette.card,
         shape: const RoundedRectangleBorder(borderRadius: CompozyRadius.card),
         title: Text(
-          'Discard parameter changes?',
+          context.strings.loopsDiscardChangesTitle,
           style: TextStyle(
             color: palette.fgStrong,
             fontSize: 16,
@@ -170,7 +171,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
           ),
         ),
         content: Text(
-          'You have unsaved changes in loop inputs. Are you sure you want to dismiss this sheet?',
+          context.strings.loopsDiscardChangesBody,
           style: TextStyle(
             color: palette.muted,
             fontSize: 13,
@@ -181,7 +182,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
-              'Keep Editing',
+              context.strings.loopsKeepEditing,
               style: TextStyle(
                 color: palette.fgStrong,
                 fontWeight: FontWeight.w600,
@@ -197,7 +198,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                 borderRadius: CompozyRadius.pill,
               ),
             ),
-            child: const Text('Discard'),
+            child: Text(context.strings.loopsDiscard),
           ),
         ],
       ),
@@ -278,7 +279,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
 
       showCompozySnack(
         context,
-        'Loop execution dispatched: ${result.runId}',
+        context.strings.loopsDispatchedSnack(result.runId),
       );
       compozyHaptic();
 
@@ -292,7 +293,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
 
       showCompozySnack(
         context,
-        'Failed to dispatch loop execution. Check parameters and connection.',
+        context.strings.loopsDispatchFailed,
         isError: true,
       );
       compozyHaptic();
@@ -360,7 +361,8 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      'Run ${widget.loop.name}',
+                                      context.strings
+                                          .loopsRunTitle(widget.loop.name),
                                       style: TextStyle(
                                         color: palette.fgStrong,
                                         fontSize: 18,
@@ -374,7 +376,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Configure workflow inputs and trigger daemon execution',
+                                context.strings.loopsRunSubtitle,
                                 style: TextStyle(
                                   color: palette.muted,
                                   fontSize: 12,
@@ -386,7 +388,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                         IconButton(
                           key: const Key('close_run_loop_sheet_button'),
                           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                          tooltip: 'Close',
+                          tooltip: context.strings.loopsClose,
                           icon: Icon(
                             Icons.close,
                             color: palette.muted,
@@ -506,7 +508,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Run Loop',
+                        context.strings.loopsRunLoop,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -589,7 +591,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
             children: [
               _buildResultRow(
                 context: context,
-                label: 'Run ID',
+                label: context.strings.loopsRunId,
                 value: result.runId,
                 valueKey: const Key('run_loop_result_id'),
                 monospace: true,
@@ -597,8 +599,8 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
               Divider(color: palette.line, height: 24),
               _buildResultRow(
                 context: context,
-                label: 'Status',
-                value: result.displayStatus,
+                label: context.strings.loopsStatusLabel,
+                value: loopRunStatusLabel(context, result),
                 valueKey: const Key('run_loop_result_status'),
                 badgeColor: outcomeColor,
               ),
@@ -606,7 +608,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                 Divider(color: palette.line, height: 24),
                 _buildResultRow(
                   context: context,
-                  label: 'Iteration Cap',
+                  label: context.strings.loopsIterationCap,
                   value: '${result.iterationCap}',
                   valueKey: const Key('run_loop_result_iteration_cap'),
                   monospace: true,
@@ -616,7 +618,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                 Divider(color: palette.line, height: 24),
                 _buildResultRow(
                   context: context,
-                  label: 'On Exhausted',
+                  label: context.strings.loopsOnExhausted,
                   value: result.onExhausted!,
                   valueKey: const Key('run_loop_result_on_exhausted'),
                 ),
@@ -625,7 +627,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                 Divider(color: palette.line, height: 24),
                 _buildResultRow(
                   context: context,
-                  label: 'Loop Name',
+                  label: context.strings.loopsLoopName,
                   value: result.loopName!,
                 ),
               ],
@@ -649,8 +651,8 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                 borderRadius: CompozyRadius.pill,
               ),
             ),
-            child: const Text(
-              'Done',
+            child: Text(
+              context.strings.loopsDone,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -663,43 +665,46 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
   }
 
   String _resultTitle(LoopRunOutcome outcome) {
+    final strings = context.strings;
     switch (outcome) {
       case LoopRunOutcome.exhausted:
-        return 'Loop Iteration Cap Reached';
+        return strings.loopsResultExhaustedTitle;
       case LoopRunOutcome.stalled:
-        return 'Loop Run Stalled';
+        return strings.loopsResultStalledTitle;
       case LoopRunOutcome.failed:
-        return 'Loop Run Failed';
+        return strings.loopsResultFailedTitle;
       case LoopRunOutcome.blocked:
-        return 'Loop Run Blocked';
+        return strings.loopsResultBlockedTitle;
       case LoopRunOutcome.cancelled:
-        return 'Loop Run Cancelled';
+        return strings.loopsResultCancelledTitle;
       case LoopRunOutcome.queued:
       case LoopRunOutcome.running:
       case LoopRunOutcome.done:
       case LoopRunOutcome.noOp:
       case LoopRunOutcome.unknown:
-        return 'Loop Execution Dispatched';
+        return strings.loopsResultDispatchedTitle;
     }
   }
 
   String _resultSubtitle(LoopRunResult result) {
+    final strings = context.strings;
     switch (result.outcome) {
       case LoopRunOutcome.exhausted:
-        return 'The run reached its iteration cap before completing. '
-            'Review the loop contract and inputs before running it again.';
+        return strings.loopsResultExhaustedBody;
       case LoopRunOutcome.stalled:
-        return 'The daemon stopped the run because it stopped making progress.';
+        return strings.loopsResultStalledBody;
       case LoopRunOutcome.failed:
       case LoopRunOutcome.blocked:
       case LoopRunOutcome.cancelled:
       case LoopRunOutcome.noOp:
       case LoopRunOutcome.unknown:
-        return 'The daemon reported "${result.displayStatus}" for this run.';
+        return strings.loopsResultDaemonStatus(
+          loopRunStatusLabel(context, result),
+        );
       case LoopRunOutcome.queued:
       case LoopRunOutcome.running:
       case LoopRunOutcome.done:
-        return 'The daemon has accepted the execution request.';
+        return strings.loopsResultAcceptedBody;
     }
   }
 
@@ -850,7 +855,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
 
           // Section Title
           Text(
-            'PARAMETERS',
+            context.strings.loopsParametersLabel,
             style: TextStyle(
               color: palette.muted,
               fontSize: 11,
@@ -872,7 +877,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                 border: Border.all(color: palette.line, width: 1),
               ),
               child: Text(
-                'No input parameters required for this loop.',
+                context.strings.loopsNoInputsForLoop,
                 style: TextStyle(
                   color: palette.muted,
                   fontSize: 13,
@@ -1004,7 +1009,7 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
               if (isRequired) ...[
                 const SizedBox(width: 6),
                 Text(
-                  '* required',
+                  context.strings.loopsFieldRequiredMark,
                   style: TextStyle(
                     color: palette.warning,
                     fontSize: 11,
@@ -1042,7 +1047,9 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
               isDense: true,
               filled: true,
               fillColor: palette.card,
-              hintText: defaultValue != null ? 'default: $defaultValue' : 'Enter $key',
+              hintText: defaultValue != null
+                  ? context.strings.loopsDefaultValue('$defaultValue')
+                  : context.strings.loopsEnterField(key),
               hintStyle: TextStyle(
                 color: palette.subtle,
                 fontSize: 13,
@@ -1073,11 +1080,11 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
             validator: (value) {
               final val = value?.trim() ?? '';
               if (isRequired && val.isEmpty) {
-                return '$key is required';
+                return context.strings.loopsRequiredField(key);
               }
               if (isNumber && val.isNotEmpty) {
                 if (num.tryParse(val) == null) {
-                  return '$key must be a valid number';
+                  return context.strings.loopsInvalidNumber(key);
                 }
               }
               if (isJson && val.isNotEmpty) {
@@ -1085,9 +1092,9 @@ class _RunLoopSheetState extends ConsumerState<RunLoopSheet> {
                   jsonDecode(val);
                 } on FormatException catch (e) {
                   final friendly = e.message.contains('Unexpected end of input')
-                      ? 'missing closing brace or bracket'
+                      ? context.strings.loopsMissingClosingBracket
                       : e.message;
-                  return '$key must be valid JSON — $friendly';
+                  return context.strings.loopsInvalidJsonField(key, friendly);
                 }
               }
               return null;

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/presentation/widgets/compozy_empty_state.dart';
 import '../../../core/presentation/widgets/compozy_error_state.dart';
 import '../../../core/presentation/widgets/compozy_skeleton.dart';
@@ -73,9 +74,8 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
                   itemHeight: 96,
                 ),
                 error: (error, stack) => CompozyErrorState(
-                  title: 'Failed to load sessions',
-                  message:
-                      "We couldn't reach the daemon. Check the connection and try again.",
+                  title: context.strings.sessionsLoadErrorTitle,
+                  message: context.strings.sessionsLoadErrorBody,
                   details: error.toString(),
                   onRetry: () => ref.invalidate(sessionsProvider),
                 ),
@@ -149,7 +149,7 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
                 style: TextStyle(color: palette.fg, fontSize: 13),
                 cursorColor: palette.fgStrong,
                 decoration: InputDecoration(
-                  hintText: 'Search sessions by name, agent, or id...',
+                  hintText: context.strings.sessionsSearchHint,
                   hintStyle: TextStyle(color: palette.subtle, fontSize: 13),
                   border: InputBorder.none,
                   isDense: true,
@@ -165,11 +165,11 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
             if (_searchQuery.isNotEmpty)
               Semantics(
                 button: true,
-                label: 'Clear search query',
+                label: context.strings.sessionsSearchClearSemantics,
                 child: IconButton(
                   key: const Key('sessions_search_clear_button'),
                   icon: Icon(Icons.clear, size: 16, color: palette.muted),
-                  tooltip: 'Clear search',
+                  tooltip: context.strings.sessionsClearSearch,
                   constraints: const BoxConstraints(
                     minWidth: 48,
                     minHeight: 48,
@@ -194,15 +194,19 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
     CompozyPalette palette,
     String selectedFilter,
   ) {
+    final strings = context.strings;
+
     // Every chip except the attention-driven "Needs you" maps to a real
     // CompozyOS 0.8.0 lifecycle state: starting|active|stopping|stopped.
-    const filters = [
-      'All',
-      'Needs you',
-      'Active',
-      'Starting',
-      'Stopping',
-      'Stopped',
+    // The value stays canonical (it drives the provider and the widget key);
+    // only the label is localized.
+    final filters = [
+      (value: 'All', label: strings.sessionsFilterAll),
+      (value: 'Needs you', label: strings.sessionsFilterNeedsYou),
+      (value: 'Active', label: strings.sessionsFilterActive),
+      (value: 'Starting', label: strings.sessionsFilterStarting),
+      (value: 'Stopping', label: strings.sessionsFilterStopping),
+      (value: 'Stopped', label: strings.sessionsFilterStopped),
     ];
 
     return Container(
@@ -213,14 +217,14 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
         child: Row(
           children: filters.map((filter) {
             final isSelected =
-                selectedFilter.toLowerCase() == filter.toLowerCase();
-            final isNeedsYouChip = filter == 'Needs you';
+                selectedFilter.toLowerCase() == filter.value.toLowerCase();
+            final isNeedsYouChip = filter.value == 'Needs you';
 
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
                 key: Key(
-                  'filter_chip_${filter.toLowerCase().replaceAll(' ', '_')}',
+                  'filter_chip_${filter.value.toLowerCase().replaceAll(' ', '_')}',
                 ),
                 label: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -236,7 +240,7 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
                       ),
                       const SizedBox(width: 5),
                     ],
-                    Text(filter),
+                    Text(filter.label),
                   ],
                 ),
                 selected: isSelected,
@@ -264,7 +268,8 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
                 ),
                 onSelected: (selected) {
                   if (selected) {
-                    ref.read(sessionFilterProvider.notifier).state = filter;
+                    ref.read(sessionFilterProvider.notifier).state =
+                        filter.value;
                   }
                 },
               ),
@@ -308,11 +313,12 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
     required bool hasAnySessions,
   }) {
     if (query.isNotEmpty) {
+      final strings = context.strings;
       return CompozyEmptyState(
         icon: Icons.search_off_outlined,
-        title: 'No matching sessions',
-        message: 'No sessions match "$query". Try a different search term.',
-        actionLabel: 'Clear search',
+        title: strings.sessionsNoMatchTitle,
+        message: strings.sessionsNoMatchBody(query),
+        actionLabel: strings.sessionsClearSearch,
         onAction: () {
           _searchController.clear();
           setState(() {
@@ -322,12 +328,15 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
       );
     }
 
+    final strings = context.strings;
     if (filter != 'All') {
       return CompozyEmptyState(
         icon: Icons.filter_alt_off_outlined,
-        title: 'No sessions found',
-        message: 'No sessions found with state "$filter".',
-        actionLabel: 'Clear filter',
+        title: strings.sessionsNoSessionsTitle,
+        message: strings.sessionsNoSessionsForState(
+          _filterLabel(strings, filter),
+        ),
+        actionLabel: strings.sessionsClearFilter,
         onAction: () {
           ref.read(sessionFilterProvider.notifier).state = 'All';
         },
@@ -336,13 +345,31 @@ class _SessionsListScreenState extends ConsumerState<SessionsListScreen> {
 
     return CompozyEmptyState(
       icon: Icons.chat_bubble_outline,
-      title: 'No sessions found',
-      message: 'No active or recorded sessions in this workspace.',
-      actionLabel: 'Refresh',
+      title: strings.sessionsNoSessionsTitle,
+      message: strings.sessionsEmptyBody,
+      actionLabel: strings.sessionsRefresh,
       onAction: () {
         ref.invalidate(sessionsProvider);
       },
     );
+  }
+
+  /// Localized label for a canonical filter value.
+  String _filterLabel(AppStrings strings, String value) {
+    switch (value) {
+      case 'Needs you':
+        return strings.sessionsFilterNeedsYou;
+      case 'Active':
+        return strings.sessionsFilterActive;
+      case 'Starting':
+        return strings.sessionsFilterStarting;
+      case 'Stopping':
+        return strings.sessionsFilterStopping;
+      case 'Stopped':
+        return strings.sessionsFilterStopped;
+      default:
+        return strings.sessionsFilterAll;
+    }
   }
 }
 
@@ -430,7 +457,7 @@ class _SessionCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      _formatRelativeTime(session.updatedAt),
+                      _formatRelativeTime(context, session.updatedAt),
                       style: TextStyle(
                         color: palette.muted,
                         fontSize: 12,
@@ -447,18 +474,19 @@ class _SessionCard extends StatelessWidget {
     );
   }
 
-  String _formatRelativeTime(DateTime dateTime) {
+  String _formatRelativeTime(BuildContext context, DateTime dateTime) {
+    final strings = context.strings;
     final now = DateTime.now();
     final difference = now.difference(dateTime);
 
     if (difference.isNegative || difference.inSeconds < 45) {
-      return 'just now';
+      return strings.sessionsJustNow;
     } else if (difference.inMinutes < 60) {
-      return '${difference.inMinutes}m ago';
+      return strings.sessionsMinutesAgo(difference.inMinutes);
     } else if (difference.inHours < 24) {
-      return '${difference.inHours}h ago';
+      return strings.sessionsHoursAgo(difference.inHours);
     } else {
-      return '${difference.inDays}d ago';
+      return strings.sessionsDaysAgo(difference.inDays);
     }
   }
 }

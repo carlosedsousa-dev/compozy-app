@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/presentation/compozy_feedback.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/models/automation_trigger.dart';
@@ -22,7 +23,11 @@ class TriggerCard extends StatelessWidget {
     final hasSlug = trigger.endpointSlug != null && trigger.endpointSlug!.isNotEmpty;
 
     return Semantics(
-      label: 'Trigger ${trigger.name}, event ${trigger.event}, target ${trigger.targetDisplay}',
+      label: context.strings.automationsTriggerSemantics(
+        trigger.name,
+        trigger.event,
+        trigger.targetDisplay,
+      ),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.all(16),
@@ -66,7 +71,9 @@ class TriggerCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  trigger.event.isNotEmpty ? 'Event: ${trigger.event}' : 'Webhook Trigger',
+                  trigger.event.isNotEmpty
+                      ? context.strings.automationsEventLine(trigger.event)
+                      : context.strings.automationsWebhookTrigger,
                   style: TextStyle(
                     color: palette.muted,
                     fontSize: textScaler.scale(13),
@@ -109,7 +116,7 @@ class TriggerCard extends StatelessWidget {
                       key: Key('copy_slug_button_${trigger.id}'),
                       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       iconSize: 16,
-                      tooltip: 'Copy webhook slug',
+                      tooltip: context.strings.automationsCopyWebhookSlug,
                       icon: Icon(
                         Icons.copy,
                         color: palette.muted,
@@ -120,7 +127,7 @@ class TriggerCard extends StatelessWidget {
                         compozyHaptic();
                         showCompozySnack(
                           context,
-                          'Webhook slug copied to clipboard',
+                          context.strings.automationsSlugCopied,
                         );
                       },
                     ),
@@ -147,11 +154,13 @@ class TriggerCard extends StatelessWidget {
                 if (trigger.lastRun != null)
                   AutomationStatusBadge(
                     status: trigger.lastRun!.status,
-                    label: 'Last: ${trigger.lastRun!.status}',
+                    label: context.strings.automationsLastRun(
+                      trigger.lastRun!.status,
+                    ),
                   )
                 else
                   Text(
-                    'No fires yet',
+                    context.strings.automationsNoFiresYet,
                     style: TextStyle(
                       color: palette.subtle,
                       fontSize: 11,

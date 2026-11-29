@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../../../core/presentation/compozy_feedback.dart';
 import '../../../core/presentation/widgets/compozy_empty_state.dart';
@@ -173,13 +174,15 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
         ref.read(sessionDraftPromptProvider(widget.session.id).notifier).state =
             text;
 
+        final strings = context.strings;
         final String message;
         if (e is SessionBusyException) {
-          message = 'Session is busy. Please wait before sending another prompt.';
+          message = strings.sessionsBusySendError;
         } else if (e is ArgumentError) {
+          // Exception text from the data layer; keep it verbatim.
           message = e.message.toString();
         } else {
-          message = 'Failed to send prompt: ${e.toString()}';
+          message = strings.sessionsSendPromptFailure(e.toString());
         }
 
         showCompozySnack(context, message, isError: true);
@@ -213,8 +216,9 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
           final key = event.toolCallId ?? event.toolName;
           _pendingApprovals[key] = SessionApprovalRequestEvent(
             toolName: event.toolName,
-            description:
-                'Permission approval requested to execute ${event.toolName}.',
+            description: context.strings.sessionsApprovalRequested(
+              event.toolName,
+            ),
             input: event.input,
             approvalId: event.toolCallId,
             sessionId: event.sessionId,
@@ -315,7 +319,9 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
     if (mounted) {
       showCompozySnack(
         context,
-        approved ? 'Tool execution approved.' : 'Tool execution rejected.',
+        approved
+            ? context.strings.sessionsToolApproved
+            : context.strings.sessionsToolRejected,
         isError: false,
       );
     }
@@ -350,14 +356,14 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
             _buildGuidanceBanner(
               palette: palette,
               icon: Icons.stop_circle_outlined,
-              message: 'Session is stopped. Prompting is disabled.',
+              message: context.strings.sessionsStoppedBanner,
               color: palette.danger,
             )
           else if (_isSessionBusy)
             _buildGuidanceBanner(
               palette: palette,
               icon: Icons.hourglass_top_outlined,
-              message: 'Session is currently busy running a turn.',
+              message: context.strings.sessionsBusyBanner,
               color: palette.warning,
             ),
 
@@ -411,11 +417,11 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
           elevation: 0,
           leading: Semantics(
             button: true,
-            label: 'Back to sessions',
+            label: context.strings.sessionsBackToSessions,
             child: IconButton(
               key: const Key('chat_back_button'),
               icon: Icon(Icons.arrow_back, color: palette.fg, size: 20),
-              tooltip: 'Back to sessions',
+              tooltip: context.strings.sessionsBackToSessions,
               constraints: const BoxConstraints(
                 minWidth: 48,
                 minHeight: 48,
@@ -444,7 +450,7 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
               const SizedBox(width: 4),
               Semantics(
                 button: true,
-                label: 'Subagents Hierarchy',
+                label: context.strings.sessionsSubagentsHierarchy,
                 child: IconButton(
                   key: const Key('chat_subagents_button'),
                   icon: Icon(
@@ -452,7 +458,7 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
                     size: 20,
                     color: palette.fg,
                   ),
-                  tooltip: 'Subagents Hierarchy',
+                  tooltip: context.strings.sessionsSubagentsHierarchy,
                   constraints: const BoxConstraints(
                     minWidth: 48,
                     minHeight: 48,
@@ -507,7 +513,7 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
   Widget _buildScrollToLatestButton(CompozyPalette palette) {
     return Semantics(
       button: true,
-      label: 'Scroll to latest messages',
+      label: context.strings.sessionsScrollToLatestSemantics,
       child: Material(
         color: palette.elevated,
         shape: const CircleBorder(),
@@ -711,7 +717,7 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
             ),
             const SizedBox(width: 8),
             Text(
-              'Thinking…',
+              context.strings.sessionsThinking,
               style: TextStyle(
                 fontSize: 12,
                 color: palette.muted,
@@ -725,13 +731,14 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
   }
 
   Widget _buildEmptyTranscript() {
+    final strings = context.strings;
     return CompozyEmptyState(
       icon: Icons.chat_bubble_outline,
-      title: 'No messages yet',
-      message: 'Start the conversation by sending a prompt below.',
-      actionLabel: 'Inspect workspace',
+      title: strings.sessionsNoMessagesTitle,
+      message: strings.sessionsNoMessagesBody,
+      actionLabel: strings.sessionsInspectWorkspace,
       onAction: () {
-        _promptController.text = 'Inspect workspace status and report';
+        _promptController.text = strings.sessionsInspectWorkspacePrompt;
         _promptFocusNode.requestFocus();
         _onTextChanged();
       },
@@ -740,8 +747,8 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
 
   Widget _buildErrorTranscript(Object error) {
     return CompozyErrorState(
-      title: 'Failed to load transcript',
-      message: "We couldn't reach the daemon to load conversation history.",
+      title: context.strings.sessionsTranscriptErrorTitle,
+      message: context.strings.sessionsTranscriptErrorBody,
       details: error.toString(),
       onRetry: () => ref.invalidate(sessionHistoryProvider(widget.session.id)),
     );
@@ -791,10 +798,10 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
                 cursorColor: palette.fgStrong,
                 decoration: InputDecoration(
                   hintText: _isSessionStopped
-                      ? 'Session is stopped'
+                      ? context.strings.sessionsPromptHintStopped
                       : (_isSessionBusy
-                          ? 'Session is busy...'
-                          : 'Send a prompt to agent...'),
+                          ? context.strings.sessionsPromptHintBusy
+                          : context.strings.sessionsPromptHintIdle),
                   hintStyle: TextStyle(
                     color: palette.subtle,
                     fontSize: 14,
@@ -855,7 +862,7 @@ class _SessionChatScreenState extends ConsumerState<SessionChatScreen> {
 
     return Semantics(
       button: true,
-      label: 'Send prompt',
+      label: context.strings.sessionsSendPromptSemantics,
       enabled: isEnabled,
       child: Material(
         color: Colors.transparent,

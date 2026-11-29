@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/models/scheduler_status.dart';
 
@@ -43,7 +44,7 @@ class SchedulerHealthStrip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Scheduler is paused',
+                    context.strings.automationsSchedulerPausedTitle,
                     style: TextStyle(
                       color: palette.fgStrong,
                       fontSize: textScaler.scale(13),
@@ -52,7 +53,7 @@ class SchedulerHealthStrip extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Scheduled automations will not trigger until the daemon scheduler is resumed.',
+                    context.strings.automationsSchedulerPausedBody,
                     style: TextStyle(
                       color: palette.muted,
                       fontSize: textScaler.scale(11),
@@ -94,7 +95,7 @@ class SchedulerHealthStrip extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'Scheduler Active',
+                context.strings.automationsSchedulerActive,
                 style: TextStyle(
                   color: palette.fg,
                   fontSize: textScaler.scale(12),
@@ -119,7 +120,9 @@ class SchedulerHealthStrip extends StatelessWidget {
                         border: Border.all(color: palette.line, width: 1),
                       ),
                       child: Text(
-                        'Queued: ${status.queuedRunCount}',
+                        context.strings.automationsQueuedCount(
+                          status.queuedRunCount,
+                        ),
                         style: TextStyle(
                           color: palette.muted,
                           fontSize: 11,
@@ -150,7 +153,9 @@ class SchedulerHealthStrip extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Needs attention: ${status.needsAttentionRunCount}',
+                            context.strings.automationsNeedsAttentionCount(
+                              status.needsAttentionRunCount,
+                            ),
                             style: TextStyle(
                               color: palette.accent,
                               fontSize: 11,
@@ -162,7 +167,7 @@ class SchedulerHealthStrip extends StatelessWidget {
                     )
                   else
                     Text(
-                      '0 queued',
+                      context.strings.automationsZeroQueued,
                       style: TextStyle(
                         color: palette.subtle,
                         fontSize: 11,

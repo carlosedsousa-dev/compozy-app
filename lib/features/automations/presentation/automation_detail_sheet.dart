@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/presentation/compozy_feedback.dart';
 import '../../../../core/presentation/widgets/compozy_skeleton.dart';
@@ -42,16 +43,21 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
 
       if (!mounted) return;
       compozyHaptic();
-      showCompozySnack(context, 'Automation run triggered successfully');
+      showCompozySnack(context, context.strings.automationsRunTriggered);
 
       ref.invalidate(automationJobRunsProvider(widget.job.id));
       ref.invalidate(automationJobsProvider);
     } catch (e) {
       if (!mounted) return;
       compozyHaptic();
-      final message =
-          e is CompozyApiException ? e.message : 'Unable to trigger run.';
-      showCompozySnack(context, 'Failed to trigger run: $message', isError: true);
+      final message = e is CompozyApiException
+          ? e.message
+          : context.strings.automationsUnableTriggerRun;
+      showCompozySnack(
+        context,
+        context.strings.automationsTriggerFailed(message),
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -76,7 +82,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
             side: BorderSide(color: palette.line, width: 1),
           ),
           title: Text(
-            'Cancel Run',
+            context.strings.automationsCancelRunTitle,
             style: TextStyle(
               color: palette.fgStrong,
               fontSize: 16,
@@ -84,7 +90,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
             ),
           ),
           content: Text(
-            'Are you sure you want to cancel this automation run? This will stop execution.',
+            context.strings.automationsCancelRunBody,
             style: TextStyle(
               color: palette.muted,
               fontSize: 13,
@@ -98,7 +104,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                 minimumSize: const Size(64, 48),
                 foregroundColor: palette.muted,
               ),
-              child: const Text('Keep Running'),
+              child: Text(context.strings.automationsKeepRunning),
             ),
             ElevatedButton(
               key: const Key('confirm_cancel_run_button'),
@@ -112,9 +118,9 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                   borderRadius: CompozyRadius.pill,
                 ),
               ),
-              child: const Text(
-                'Cancel Run',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              child: Text(
+                context.strings.automationsCancelRunButton,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -134,16 +140,21 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
 
       if (!mounted) return;
       compozyHaptic();
-      showCompozySnack(context, 'Run cancelled');
+      showCompozySnack(context, context.strings.automationsRunCancelled);
 
       ref.invalidate(automationJobRunsProvider(widget.job.id));
       ref.invalidate(automationJobsProvider);
     } catch (e) {
       if (!mounted) return;
       compozyHaptic();
-      final message =
-          e is CompozyApiException ? e.message : 'Unable to cancel run.';
-      showCompozySnack(context, 'Failed to cancel run: $message', isError: true);
+      final message = e is CompozyApiException
+          ? e.message
+          : context.strings.automationsUnableCancelRun;
+      showCompozySnack(
+        context,
+        context.strings.automationsCancelFailed(message),
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -226,7 +237,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                     key: const Key('close_automation_details_button'),
                     constraints:
                         const BoxConstraints(minWidth: 48, minHeight: 48),
-                    tooltip: 'Close',
+                    tooltip: context.strings.automationsClose,
                     icon: Icon(
                       Icons.close,
                       color: palette.muted,
@@ -287,7 +298,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Run now',
+                                    context.strings.automationsRunNow,
                                     style: TextStyle(
                                       color: palette.primaryInk,
                                       fontSize: 13,
@@ -335,7 +346,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'PROMPT',
+          context.strings.automationsPromptLabel,
           style: TextStyle(
             color: palette.muted,
             fontSize: 11,
@@ -388,7 +399,9 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _promptExpanded ? 'Show less' : 'Show full prompt',
+                            _promptExpanded
+                                ? context.strings.automationsShowLess
+                                : context.strings.automationsShowFullPrompt,
                             style: TextStyle(
                               color: palette.muted,
                               fontSize: 12,
@@ -423,7 +436,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'CONFIGURATION',
+          context.strings.automationsConfigurationLabel,
           style: TextStyle(
             color: palette.muted,
             fontSize: 11,
@@ -444,27 +457,30 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
             children: [
               _buildConfigRow(
                 context,
-                label: 'Schedule',
+                label: context.strings.automationsScheduleLabel,
                 value: scheduleText.isNotEmpty
-                    ? '$scheduleText (${widget.job.schedule?.expr ?? ''})'
-                    : 'Manual trigger only',
+                    ? context.strings.automationsScheduleWithExpr(
+                        scheduleText,
+                        widget.job.schedule?.expr ?? '',
+                      )
+                    : context.strings.automationsManualTriggerOnly,
               ),
               Divider(color: palette.lineSoft, height: 16),
               _buildConfigRow(
                 context,
-                label: 'Retry Policy',
+                label: context.strings.automationsRetryPolicyLabel,
                 value: widget.job.retry.displayDescription,
               ),
               Divider(color: palette.lineSoft, height: 16),
               _buildConfigRow(
                 context,
-                label: 'Fire Limit',
+                label: context.strings.automationsFireLimitLabel,
                 value: widget.job.fireLimit.displayDescription,
               ),
               Divider(color: palette.lineSoft, height: 16),
               _buildConfigRow(
                 context,
-                label: 'Scope',
+                label: context.strings.automationsScopeLabel,
                 value: widget.job.scope.toUpperCase(),
               ),
             ],
@@ -523,7 +539,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'RUN HISTORY',
+              context.strings.automationsRunHistoryLabel,
               style: TextStyle(
                 color: palette.muted,
                 fontSize: 11,
@@ -535,7 +551,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
               key: const Key('refresh_job_runs_button'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               iconSize: 16,
-              tooltip: 'Refresh history',
+              tooltip: context.strings.automationsRefreshHistoryTooltip,
               icon: Icon(
                 Icons.refresh,
                 size: 16,
@@ -570,7 +586,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Failed to load history',
+                    context.strings.automationsHistoryErrorTitle,
                     style: TextStyle(
                       color: palette.danger,
                       fontSize: textScaler.scale(12),
@@ -584,7 +600,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                     minimumSize: const Size(48, 48),
                     foregroundColor: palette.fgStrong,
                   ),
-                  child: const Text('Retry'),
+                  child: Text(context.strings.automationsRetry),
                 ),
               ],
             ),
@@ -604,7 +620,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                 ),
                 child: Center(
                   child: Text(
-                    'No run history recorded for this automation.',
+                    context.strings.automationsNoRunHistory,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: palette.muted,
@@ -641,7 +657,9 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Duration: ${run.durationDisplay}',
+                              context.strings.automationsDuration(
+                                run.durationDisplay,
+                              ),
                               style: TextStyle(
                                 color: palette.fg,
                                 fontSize: textScaler.scale(12),
@@ -653,7 +671,9 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
-                                  'Skipped: ${run.skipReason}',
+                                  context.strings.automationsSkipped(
+                                    run.skipReason!,
+                                  ),
                                   style: TextStyle(
                                     color: palette.warning,
                                     fontSize: 10,
@@ -687,7 +707,7 @@ class _AutomationDetailSheetState extends ConsumerState<AutomationDetailSheet> {
                                   ),
                                 )
                               : Text(
-                                  'Cancel',
+                                  context.strings.automationsCancelButton,
                                   style: TextStyle(
                                     fontSize: textScaler.scale(12),
                                     fontWeight: FontWeight.w600,

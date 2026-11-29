@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/presentation/widgets/compozy_empty_state.dart';
 import '../../../core/presentation/widgets/compozy_error_state.dart';
 import '../../../core/presentation/widgets/compozy_skeleton.dart';
@@ -111,7 +112,7 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
           Row(
             children: [
               Text(
-                'Agents',
+                context.strings.agentsTitle,
                 style: TextStyle(
                   color: palette.fgStrong,
                   fontSize: 18,
@@ -157,7 +158,7 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
                     _buildSummaryPill(
                       palette: palette,
                       dotColor: palette.success,
-                      label: '$workingCount working',
+                      label: context.strings.agentsWorkingCount(workingCount),
                       isSelected: ref.watch(agentFilterProvider) == 'Working',
                       onTap: () {
                         ref.read(agentFilterProvider.notifier).state =
@@ -170,7 +171,9 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
                     _buildSummaryPill(
                       palette: palette,
                       dotColor: palette.accent,
-                      label: '$needsYouCount needs attention',
+                      label: context.strings.agentsNeedsAttentionCount(
+                        needsYouCount,
+                      ),
                       highlightAccent: needsYouCount > 0,
                       isSelected: ref.watch(agentFilterProvider) == 'Needs you',
                       onTap: () {
@@ -263,7 +266,7 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
                 style: TextStyle(color: palette.fg, fontSize: 13),
                 cursorColor: palette.fgStrong,
                 decoration: InputDecoration(
-                  hintText: 'Search agents by name, label, or category...',
+                  hintText: context.strings.agentsSearchHint,
                   hintStyle: TextStyle(color: palette.subtle, fontSize: 13),
                   border: InputBorder.none,
                   isDense: true,
@@ -277,11 +280,11 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
             if (query.isNotEmpty)
               Semantics(
                 button: true,
-                label: 'Clear search query',
+                label: context.strings.agentsSearchClearSemantics,
                 child: IconButton(
                   key: const Key('agents_search_clear_button'),
                   icon: Icon(Icons.clear, size: 16, color: palette.muted),
-                  tooltip: 'Clear search',
+                  tooltip: context.strings.agentsClearSearch,
                   constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   onPressed: () {
                     _searchController.clear();
@@ -296,7 +299,16 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
   }
 
   Widget _buildFilterRow(CompozyPalette palette, String selectedFilter) {
-    const filters = ['All', 'Working', 'Needs you', 'Idle'];
+    final strings = context.strings;
+
+    // The value stays canonical (it drives the provider and the widget key);
+    // only the label is localized.
+    final filters = [
+      (value: 'All', label: strings.agentsFilterAll),
+      (value: 'Working', label: strings.agentsFilterWorking),
+      (value: 'Needs you', label: strings.agentsFilterNeedsYou),
+      (value: 'Idle', label: strings.agentsFilterIdle),
+    ];
 
     return Container(
       width: double.infinity,
@@ -305,21 +317,24 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: filters.map((filter) {
-            final isSelected = selectedFilter.toLowerCase() == filter.toLowerCase();
-            final isNeedsYou = filter == 'Needs you';
-            final isWorking = filter == 'Working';
+            final isSelected =
+                selectedFilter.toLowerCase() == filter.value.toLowerCase();
+            final isNeedsYou = filter.value == 'Needs you';
+            final isWorking = filter.value == 'Working';
 
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Semantics(
                 selected: isSelected,
                 button: true,
-                label: '$filter filter',
+                label: strings.agentsFilterSemantics(filter.label),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: Center(
                     child: ChoiceChip(
-                      key: Key('filter_chip_${filter.toLowerCase().replaceAll(' ', '_')}'),
+                      key: Key(
+                        'filter_chip_${filter.value.toLowerCase().replaceAll(' ', '_')}',
+                      ),
                       label: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -334,7 +349,7 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
                             ),
                             const SizedBox(width: 5),
                           ],
-                          Text(filter),
+                          Text(filter.label),
                         ],
                       ),
                       selected: isSelected,
@@ -362,7 +377,8 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
                       ),
                       onSelected: (selected) {
                         if (selected) {
-                          ref.read(agentFilterProvider.notifier).state = filter;
+                          ref.read(agentFilterProvider.notifier).state =
+                              filter.value;
                         }
                       },
                     ),
@@ -436,13 +452,14 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
   }
 
   Widget _buildEmptyView(WidgetRef ref, {required bool hasFilterOrSearch}) {
+    final strings = context.strings;
     if (hasFilterOrSearch) {
       return CompozyEmptyState(
         key: const Key('agents_empty_view'),
         icon: Icons.filter_alt_off_outlined,
-        title: 'No matching agents',
-        message: 'No agents match your active filter or search criteria.',
-        actionLabel: 'Clear filters',
+        title: strings.agentsNoMatchTitle,
+        message: strings.agentsNoMatchBody,
+        actionLabel: strings.agentsClearFilters,
         onAction: () {
           _searchController.clear();
           ref.read(agentFilterProvider.notifier).state = 'All';
@@ -454,21 +471,22 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
     return CompozyEmptyState(
       key: const Key('agents_empty_view'),
       icon: Icons.smart_toy_outlined,
-      title: 'No agents found',
-      message: 'No agent definitions were returned by the CompozyOS daemon.',
-      actionLabel: 'Retry',
+      title: strings.agentsNoAgentsTitle,
+      message: strings.agentsNoAgentsBody,
+      actionLabel: strings.agentsRetry,
       onAction: () => ref.invalidate(agentsPresenceProvider),
     );
   }
 
   Widget _buildErrorView(WidgetRef ref, Object error) {
+    final strings = context.strings;
     return CompozyErrorState(
       key: const Key('agents_error_view'),
-      title: 'Failed to load agents',
-      message: 'Unable to retrieve agents from CompozyOS daemon. Check connection.',
+      title: strings.agentsLoadErrorTitle,
+      message: strings.agentsLoadErrorBody,
       details: error.toString(),
       onRetry: () => ref.invalidate(agentsPresenceProvider),
-      retryLabel: 'Retry',
+      retryLabel: strings.agentsRetry,
     );
   }
 }

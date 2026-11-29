@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/presentation/compozy_feedback.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/models/turn.dart';
@@ -133,7 +134,9 @@ class UserChatBubble extends StatelessWidget {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      status == 'queued' ? 'Queued' : 'Running...',
+                      status == 'queued'
+                          ? context.strings.sessionsQueued
+                          : context.strings.sessionsRunning,
                       style: TextStyle(
                         color: palette.muted,
                         fontSize: 11,
@@ -220,7 +223,7 @@ class AgentChatBubble extends StatelessWidget {
                         children: [
                           Semantics(
                             button: true,
-                            label: 'Copy message',
+                            label: context.strings.sessionsCopyMessageSemantics,
                             child: InkWell(
                               key: Key(
                                 'copy_agent_message_${turnId ?? "active"}',
@@ -232,7 +235,7 @@ class AgentChatBubble extends StatelessWidget {
                                 );
                                 showCompozySnack(
                                   context,
-                                  'Message copied to clipboard',
+                                  context.strings.sessionsMessageCopied,
                                   isError: false,
                                 );
                               },
@@ -253,7 +256,7 @@ class AgentChatBubble extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        'Copy',
+                                        context.strings.sessionsCopy,
                                         style: TextStyle(
                                           fontSize: 11,
                                           color: palette.muted,
@@ -508,14 +511,14 @@ class MarkdownView extends StatelessWidget {
                 const SizedBox.shrink(),
               Semantics(
                 button: true,
-                label: 'Copy code',
+                label: context.strings.sessionsCopyCode,
                 child: IconButton(
                   icon: Icon(
                     Icons.copy_outlined,
                     size: 14,
                     color: palette.muted,
                   ),
-                  tooltip: 'Copy code',
+                  tooltip: context.strings.sessionsCopyCode,
                   constraints: const BoxConstraints(
                     minWidth: 48,
                     minHeight: 48,
@@ -524,7 +527,7 @@ class MarkdownView extends StatelessWidget {
                     Clipboard.setData(ClipboardData(text: code));
                     showCompozySnack(
                       context,
-                      'Code copied to clipboard',
+                      context.strings.sessionsCodeCopied,
                       isError: false,
                     );
                   },
@@ -634,9 +637,10 @@ class _ToolInvocationPillsState extends State<ToolInvocationPills> {
     }
 
     final palette = context.palette;
+    final strings = context.strings;
     final summaryLabel = widget.toolCalls.length == 1
         ? widget.toolCalls.first
-        : '${widget.toolCalls.length} tools executed';
+        : strings.sessionsToolsExecuted(widget.toolCalls.length);
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -648,7 +652,9 @@ class _ToolInvocationPillsState extends State<ToolInvocationPills> {
           Semantics(
             button: true,
             expanded: _isExpanded,
-            label: '$summaryLabel, ${_isExpanded ? "expanded" : "collapsed"}',
+            label: _isExpanded
+                ? strings.sessionsToolPillExpanded(summaryLabel)
+                : strings.sessionsToolPillCollapsed(summaryLabel),
             child: Material(
               color: Colors.transparent,
               child: ConstrainedBox(
@@ -821,7 +827,7 @@ class TurnWidget extends StatelessWidget {
             key: Key('turn_approval_card_${turn.turnId}'),
             toolName: turn.toolCalls.isNotEmpty ? turn.toolCalls.first : null,
             description: turn.agentMessage ??
-                'The agent is requesting permission or a decision before proceeding.',
+                context.strings.sessionsApprovalFallbackDescription,
             onApprove: () => onApprovalDecision?.call(true),
             onReject: () => onApprovalDecision?.call(false),
             onDecision: onApprovalDecision,

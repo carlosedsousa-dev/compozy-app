@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/presentation/widgets/compozy_empty_state.dart';
 import '../../../core/presentation/widgets/compozy_error_state.dart';
 import '../../../core/theme/compozy_theme.dart';
@@ -60,10 +61,10 @@ class LoopsCatalogScreen extends ConsumerWidget {
               },
               child: filteredAsync.when(
                 loading: () => _buildLoadingSkeleton(context),
-                error: (error, stack) => _buildErrorView(ref, error),
+                error: (error, stack) => _buildErrorView(context, ref, error),
                 data: (loops) {
                   if (loops.isEmpty) {
-                    return _buildEmptyView(ref, selectedCategory);
+                  return _buildEmptyView(context, ref, selectedCategory);
                   }
                   return _buildLoopsContent(context, loops);
                 },
@@ -86,7 +87,7 @@ class LoopsCatalogScreen extends ConsumerWidget {
       child: Row(
         children: [
           Text(
-            'Loops Catalog',
+            context.strings.loopsCatalogTitle,
             style: TextStyle(
               color: palette.fgStrong,
               fontSize: 16,
@@ -143,19 +144,22 @@ class LoopsCatalogScreen extends ConsumerWidget {
           children: categories.map((category) {
             final isSelected =
                 selectedCategory.toLowerCase() == category.toLowerCase();
+            final label = category == 'All'
+                ? context.strings.loopsFilterAll
+                : category;
 
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Semantics(
                 selected: isSelected,
                 button: true,
-                label: '$category category filter',
+                label: context.strings.loopsCategoryFilterSemantics(label),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: Center(
                     child: ChoiceChip(
                       key: Key('filter_chip_${category.toLowerCase()}'),
-                      label: Text(category),
+                      label: Text(label),
                       selected: isSelected,
                       selectedColor: palette.elevated,
                       backgroundColor: palette.card,
@@ -291,17 +295,24 @@ class LoopsCatalogScreen extends ConsumerWidget {
     }
   }
 
-  Widget _buildEmptyView(WidgetRef ref, String selectedCategory) {
+  Widget _buildEmptyView(
+    BuildContext context,
+    WidgetRef ref,
+    String selectedCategory,
+  ) {
+    final strings = context.strings;
     final isFiltered = selectedCategory.toLowerCase() != 'all';
 
     return CompozyEmptyState(
       key: const Key('loops_empty_view'),
       icon: Icons.all_inclusive,
-      title: isFiltered ? 'No loops in $selectedCategory' : 'No loops found',
+      title: isFiltered
+          ? strings.loopsEmptyFilteredTitle(selectedCategory)
+          : strings.loopsEmptyTitle,
       message: isFiltered
-          ? 'No loops match the "$selectedCategory" category filter.'
-          : 'No workspace loops are registered in this workspace.',
-      actionLabel: isFiltered ? 'Reset Filter' : 'Refresh',
+          ? strings.loopsEmptyFilteredMessage(selectedCategory)
+          : strings.loopsEmptyMessage,
+      actionLabel: isFiltered ? strings.loopsResetFilter : strings.loopsRefresh,
       onAction: () {
         if (isFiltered) {
           ref.read(loopCategoryFilterProvider.notifier).state = 'All';
@@ -311,14 +322,14 @@ class LoopsCatalogScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildErrorView(WidgetRef ref, Object error) {
+  Widget _buildErrorView(BuildContext context, WidgetRef ref, Object error) {
     return CompozyErrorState(
       key: const Key('loops_error_view'),
-      title: 'Failed to load loops',
-      message: 'Unable to retrieve workspace loops. Check daemon connection and try again.',
+      title: context.strings.loopsErrorTitle,
+      message: context.strings.loopsErrorMessage,
       details: error.toString(),
       onRetry: () => ref.invalidate(loopsProvider),
-      retryLabel: 'Retry',
+      retryLabel: context.strings.loopsRetry,
     );
   }
 }
@@ -449,7 +460,7 @@ class LoopDetailsSheet extends StatelessWidget {
                   IconButton(
                     key: const Key('close_loop_details_sheet_button'),
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                    tooltip: 'Close',
+                    tooltip: context.strings.loopsClose,
                     icon: Icon(
                       Icons.close,
                       color: palette.muted,
@@ -472,7 +483,7 @@ class LoopDetailsSheet extends StatelessWidget {
                   children: [
                     // Description
                     Text(
-                      'DESCRIPTION',
+                      context.strings.loopsDescriptionLabel,
                       style: TextStyle(
                         color: palette.muted,
                         fontSize: 11,
@@ -535,7 +546,7 @@ class LoopDetailsSheet extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'Run Loop',
+                              context.strings.loopsRunLoop,
                               style: TextStyle(
                                 color: palette.primaryInk,
                                 fontSize: 13,
@@ -573,7 +584,7 @@ class LoopDetailsSheet extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              'CONTRACT',
+              context.strings.loopsContractLabel,
               style: TextStyle(
                 color: palette.muted,
                 fontSize: 11,
@@ -586,7 +597,7 @@ class LoopDetailsSheet extends StatelessWidget {
         const SizedBox(height: 10),
         if (!hasGoal && !hasDod)
           Text(
-            'No contract specified.',
+            context.strings.loopsNoContract,
             style: TextStyle(
               color: palette.muted,
               fontSize: 13,
@@ -596,7 +607,7 @@ class LoopDetailsSheet extends StatelessWidget {
         else ...[
           if (hasGoal) ...[
             Text(
-              'Goal',
+              context.strings.loopsGoal,
               style: TextStyle(
                 color: palette.fg,
                 fontSize: 13,
@@ -626,7 +637,7 @@ class LoopDetailsSheet extends StatelessWidget {
           ],
           if (hasDod) ...[
             Text(
-              'Definition of Done',
+              context.strings.loopsDefinitionOfDone,
               style: TextStyle(
                 color: palette.fg,
                 fontSize: 13,
@@ -662,13 +673,13 @@ class LoopDetailsSheet extends StatelessWidget {
                 if (loop.iterationCap != null)
                   _ContractFactChip(
                     key: const Key('loop_details_iteration_cap'),
-                    label: 'Iteration Cap',
+                    label: context.strings.loopsIterationCap,
                     value: '${loop.iterationCap}',
                   ),
                 if (loop.onExhausted != null)
                   _ContractFactChip(
                     key: const Key('loop_details_on_exhausted'),
-                    label: 'On Exhausted',
+                    label: context.strings.loopsOnExhausted,
                     value: loop.onExhausted!,
                   ),
               ],
@@ -691,7 +702,7 @@ class LoopDetailsSheet extends StatelessWidget {
             Icon(Icons.input_outlined, size: 14, color: palette.info),
             const SizedBox(width: 6),
             Text(
-              'INPUT SCHEMA',
+              context.strings.loopsInputSchemaLabel,
               style: TextStyle(
                 color: palette.muted,
                 fontSize: 11,
@@ -704,7 +715,7 @@ class LoopDetailsSheet extends StatelessWidget {
         const SizedBox(height: 10),
         if (inputs.isEmpty)
           Text(
-            'No input parameters required.',
+            context.strings.loopsNoInputParameters,
             style: TextStyle(
               color: palette.muted,
               fontSize: 13,
@@ -780,7 +791,7 @@ class LoopDetailsSheet extends StatelessWidget {
                         if (defaultStr.isNotEmpty) ...[
                           const Spacer(),
                           Text(
-                            'default: $defaultStr',
+                            context.strings.loopsDefaultValue(defaultStr),
                             style: TextStyle(
                               color: palette.muted,
                               fontSize: 11,

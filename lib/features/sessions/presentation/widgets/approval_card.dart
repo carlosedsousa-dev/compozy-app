@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/presentation/compozy_feedback.dart';
 import '../../../../core/theme/compozy_theme.dart';
 
@@ -38,7 +39,7 @@ class ApprovalCard extends StatelessWidget {
     this.isProcessing = false,
   });
 
-  Widget _buildNeedsYouBanner(CompozyPalette palette) {
+  Widget _buildNeedsYouBanner(BuildContext context, CompozyPalette palette) {
     return Container(
       key: const Key('approval_card_needs_you_banner'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -64,7 +65,7 @@ class ApprovalCard extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            'Needs you',
+            context.strings.sessionsNeedsYou,
             style: TextStyle(
               color: palette.accent,
               fontSize: 12,
@@ -77,7 +78,7 @@ class ApprovalCard extends StatelessWidget {
     );
   }
 
-  Widget _buildToolHeader(CompozyPalette palette) {
+  Widget _buildToolHeader(BuildContext context, CompozyPalette palette) {
     if (toolName == null || toolName!.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -90,7 +91,7 @@ class ApprovalCard extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Text(
-          'tool: $toolName',
+          context.strings.sessionsToolLabel(toolName!),
           style: TextStyle(
             fontFamily: 'monospace',
             fontSize: 12,
@@ -151,7 +152,7 @@ class ApprovalCard extends StatelessWidget {
 
   Widget _buildActionButtons(BuildContext context, CompozyPalette palette) {
     if (isApproved != null) {
-      return _buildResolvedBadge(palette, isApproved!);
+      return _buildResolvedBadge(context, palette, isApproved!);
     }
 
     return Row(
@@ -167,7 +168,7 @@ class ApprovalCard extends StatelessWidget {
   Widget _buildRejectButton(BuildContext context, CompozyPalette palette) {
     return Semantics(
       button: true,
-      label: 'Reject',
+      label: context.strings.sessionsReject,
       enabled: !isProcessing,
       child: Material(
         color: Colors.transparent,
@@ -195,7 +196,7 @@ class ApprovalCard extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  'Reject',
+                  context.strings.sessionsReject,
                   style: TextStyle(
                     color: isProcessing ? palette.subtle : palette.fg,
                     fontSize: 13,
@@ -213,7 +214,7 @@ class ApprovalCard extends StatelessWidget {
   Widget _buildApproveButton(BuildContext context, CompozyPalette palette) {
     return Semantics(
       button: true,
-      label: 'Approve',
+      label: context.strings.sessionsApprove,
       enabled: !isProcessing,
       child: Material(
         color: Colors.transparent,
@@ -251,7 +252,7 @@ class ApprovalCard extends StatelessWidget {
                       const SizedBox(width: 6),
                     ],
                     Text(
-                      'Approve',
+                      context.strings.sessionsApprove,
                       style: TextStyle(
                         color: isProcessing ? palette.subtle : palette.primaryInk,
                         fontSize: 13,
@@ -268,7 +269,11 @@ class ApprovalCard extends StatelessWidget {
     );
   }
 
-  Widget _buildResolvedBadge(CompozyPalette palette, bool approved) {
+  Widget _buildResolvedBadge(
+    BuildContext context,
+    CompozyPalette palette,
+    bool approved,
+  ) {
     return Container(
       key: Key('approval_card_resolved_${approved ? 'approved' : 'rejected'}'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -294,7 +299,9 @@ class ApprovalCard extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            approved ? 'Approved' : 'Rejected',
+            approved
+                ? context.strings.sessionsApproved
+                : context.strings.sessionsRejected,
             style: TextStyle(
               color: approved ? palette.success : palette.muted,
               fontSize: 12,
@@ -328,7 +335,7 @@ class ApprovalCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildNeedsYouBanner(palette),
+              _buildNeedsYouBanner(context, palette),
               if (title != null && title!.isNotEmpty)
                 Text(
                   title!,
@@ -342,7 +349,7 @@ class ApprovalCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           if (toolName != null && toolName!.isNotEmpty) ...[
-            _buildToolHeader(palette),
+            _buildToolHeader(context, palette),
             const SizedBox(height: 8),
           ],
           _buildDescription(palette),

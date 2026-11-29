@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/presentation/widgets/compozy_skeleton.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../data/agents_repository_provider.dart';
@@ -123,7 +124,7 @@ class AgentDetailsSheet extends ConsumerWidget {
                   IconButton(
                     key: const Key('close_agent_details_sheet_button'),
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                    tooltip: 'Close',
+                    tooltip: context.strings.agentsClose,
                     icon: Icon(
                       Icons.close,
                       color: palette.muted,
@@ -145,7 +146,11 @@ class AgentDetailsSheet extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Section: Presence & Sessions
-                    _buildSectionTitle(context, 'SESSION PRESENCE', Icons.sensors),
+                    _buildSectionTitle(
+                      context,
+                      context.strings.agentsSectionSessionPresence,
+                      Icons.sensors,
+                    ),
                     const SizedBox(height: 8),
                     Container(
                       width: double.infinity,
@@ -161,13 +166,16 @@ class AgentDetailsSheet extends ConsumerWidget {
                           Row(
                             children: [
                               Text(
-                                'Active Sessions:',
+                                context.strings.agentsActiveSessionsLabel,
                                 style: TextStyle(color: palette.muted, fontSize: 13),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  '${presence.workingSessionsCount} working · ${presence.waitingSessionsCount} waiting',
+                                  context.strings.agentsActiveSessionsValue(
+                                    presence.workingSessionsCount,
+                                    presence.waitingSessionsCount,
+                                  ),
                                   textAlign: TextAlign.end,
                                   style: TextStyle(
                                     color: palette.fgStrong,
@@ -183,7 +191,7 @@ class AgentDetailsSheet extends ConsumerWidget {
                           Row(
                             children: [
                               Text(
-                                'Total Workspace Sessions:',
+                                context.strings.agentsTotalSessionsLabel,
                                 style: TextStyle(color: palette.muted, fontSize: 13),
                               ),
                               const SizedBox(width: 8),
@@ -206,25 +214,41 @@ class AgentDetailsSheet extends ConsumerWidget {
                     const SizedBox(height: 20),
 
                     // Section: Effective Runtime
-                    _buildSectionTitle(context, 'EFFECTIVE RUNTIME', Icons.settings_suggest_outlined),
+                    _buildSectionTitle(
+                      context,
+                      context.strings.agentsSectionEffectiveRuntime,
+                      Icons.settings_suggest_outlined,
+                    ),
                     const SizedBox(height: 8),
                     _buildRuntimeSection(context, agent),
                     const SizedBox(height: 20),
 
                     // Section: Toolsets
-                    _buildSectionTitle(context, 'TOOLSETS', Icons.handyman_outlined),
+                    _buildSectionTitle(
+                      context,
+                      context.strings.agentsSectionToolsets,
+                      Icons.handyman_outlined,
+                    ),
                     const SizedBox(height: 8),
                     _buildToolsetsSection(context, agent),
                     const SizedBox(height: 20),
 
                     // Section: Skills
-                    _buildSectionTitle(context, 'SKILLS', Icons.auto_awesome_outlined),
+                    _buildSectionTitle(
+                      context,
+                      context.strings.agentsSectionSkills,
+                      Icons.auto_awesome_outlined,
+                    ),
                     const SizedBox(height: 8),
                     _buildSkillsSection(context, agent),
                     const SizedBox(height: 20),
 
                     // Section: Activity & Telemetry
-                    _buildSectionTitle(context, 'ACTIVITY & TELEMETRY', Icons.query_stats_outlined),
+                    _buildSectionTitle(
+                      context,
+                      context.strings.agentsSectionActivity,
+                      Icons.query_stats_outlined,
+                    ),
                     const SizedBox(height: 8),
                     _buildActivitySection(context, activityAsync),
                   ],
@@ -273,11 +297,16 @@ class AgentDetailsSheet extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Text('Model Pin:', style: TextStyle(color: palette.muted, fontSize: 13)),
+              Text(
+                context.strings.agentsModelPinLabel,
+                style: TextStyle(color: palette.muted, fontSize: 13),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  agent.isPinned ? agent.pinnedRuntimeDisplay! : 'Not pinned (runtime default)',
+                  agent.isPinned
+                      ? agent.pinnedRuntimeDisplay!
+                      : context.strings.agentsNotPinned,
                   textAlign: TextAlign.end,
                   style: TextStyle(
                     color: agent.isPinned ? palette.fgStrong : palette.muted,
@@ -294,7 +323,10 @@ class AgentDetailsSheet extends ConsumerWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Text('Effective Provider / Model:', style: TextStyle(color: palette.muted, fontSize: 13)),
+                Text(
+                  context.strings.agentsEffectiveProviderLabel,
+                  style: TextStyle(color: palette.muted, fontSize: 13),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -313,7 +345,10 @@ class AgentDetailsSheet extends ConsumerWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Text('Reasoning Effort:', style: TextStyle(color: palette.muted, fontSize: 13)),
+                Text(
+                  context.strings.agentsReasoningEffortLabel,
+                  style: TextStyle(color: palette.muted, fontSize: 13),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -329,7 +364,10 @@ class AgentDetailsSheet extends ConsumerWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Text('Permissions:', style: TextStyle(color: palette.muted, fontSize: 13)),
+                  Text(
+                    context.strings.agentsPermissionsLabel,
+                    style: TextStyle(color: palette.muted, fontSize: 13),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -352,7 +390,7 @@ class AgentDetailsSheet extends ConsumerWidget {
     final palette = context.palette;
     if (agent.toolsets.isEmpty) {
       return Text(
-        'No toolsets declared for this agent.',
+        context.strings.agentsNoToolsets,
         style: TextStyle(color: palette.muted, fontSize: 13, fontStyle: FontStyle.italic),
       );
     }
@@ -385,7 +423,7 @@ class AgentDetailsSheet extends ConsumerWidget {
     final palette = context.palette;
     if (agent.skills.isEmpty) {
       return Text(
-        'No skills configured.',
+        context.strings.agentsNoSkills,
         style: TextStyle(color: palette.muted, fontSize: 13, fontStyle: FontStyle.italic),
       );
     }
@@ -433,7 +471,7 @@ class AgentDetailsSheet extends ConsumerWidget {
           border: Border.all(color: palette.line, width: 1),
         ),
         child: Text(
-          'Telemetry unavailable from daemon.',
+          context.strings.agentsTelemetryUnavailable,
           style: TextStyle(color: palette.muted, fontSize: 13, fontStyle: FontStyle.italic),
         ),
       ),
@@ -448,7 +486,7 @@ class AgentDetailsSheet extends ConsumerWidget {
               border: Border.all(color: palette.line, width: 1),
             ),
             child: Text(
-              'No activity recorded for this agent in current workspaces.',
+              context.strings.agentsNoActivity,
               style: TextStyle(color: palette.muted, fontSize: 13, fontStyle: FontStyle.italic),
             ),
           );
@@ -468,7 +506,10 @@ class AgentDetailsSheet extends ConsumerWidget {
               // Summary Tokens & USD
               Row(
                 children: [
-                  Text('Total Tokens:', style: TextStyle(color: palette.muted, fontSize: 13)),
+                  Text(
+                    context.strings.agentsTotalTokensLabel,
+                    style: TextStyle(color: palette.muted, fontSize: 13),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -488,7 +529,10 @@ class AgentDetailsSheet extends ConsumerWidget {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  Text('USD Estimate:', style: TextStyle(color: palette.muted, fontSize: 13)),
+                  Text(
+                    context.strings.agentsUsdEstimateLabel,
+                    style: TextStyle(color: palette.muted, fontSize: 13),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -508,11 +552,17 @@ class AgentDetailsSheet extends ConsumerWidget {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  Text('Activity Events:', style: TextStyle(color: palette.muted, fontSize: 13)),
+                  Text(
+                    context.strings.agentsActivityEventsLabel,
+                    style: TextStyle(color: palette.muted, fontSize: 13),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${activity.totalEvents} events (${activity.busyByHour.length} slots)',
+                      context.strings.agentsActivityEventsValue(
+                        activity.totalEvents,
+                        activity.busyByHour.length,
+                      ),
                       textAlign: TextAlign.end,
                       style: TextStyle(color: palette.fg, fontSize: 13),
                       overflow: TextOverflow.ellipsis,
@@ -527,7 +577,7 @@ class AgentDetailsSheet extends ConsumerWidget {
                 Divider(color: palette.lineSoft, height: 1),
                 const SizedBox(height: 8),
                 Text(
-                  'Workspaces breakdown:',
+                  context.strings.agentsWorkspacesBreakdown,
                   style: TextStyle(color: palette.muted, fontSize: 11, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/presentation/widgets/compozy_skeleton.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/loop_definition.dart';
@@ -113,7 +114,8 @@ class LoopCard extends StatelessWidget {
                                     ),
                                   ),
                                   child: Text(
-                                    '${loop.inputs.length} inputs',
+                                    context.strings
+                                        .loopsInputCount(loop.inputs.length),
                                     style: TextStyle(
                                       color: palette.muted,
                                       fontSize: 11,
@@ -147,7 +149,7 @@ class LoopCard extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        'Contract',
+                                        context.strings.loopsContract,
                                         style: TextStyle(
                                           color: palette.muted,
                                           fontSize: 11,
@@ -253,7 +255,7 @@ class _RunLoopButton extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Run loop ${loop.name}',
+      label: context.strings.loopsRunLoopSemantics(loop.name),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
         child: Center(
@@ -279,7 +281,7 @@ class _RunLoopButton extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'Run Loop',
+                      context.strings.loopsRunLoop,
                       style: TextStyle(
                         color: palette.primaryInk,
                         fontSize: 12,

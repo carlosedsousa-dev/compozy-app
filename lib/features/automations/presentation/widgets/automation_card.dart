@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/cron_translator.dart';
 import '../../domain/models/automation_job.dart';
@@ -24,7 +25,11 @@ class AutomationCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Automation ${job.name}, scheduled $scheduleText, target ${job.targetDisplay}',
+      label: context.strings.automationsCardSemantics(
+        job.name,
+        scheduleText,
+        job.targetDisplay,
+      ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -108,10 +113,12 @@ class AutomationCard extends StatelessWidget {
                           child: job.lastRun != null
                               ? AutomationStatusBadge(
                                   status: job.lastRun!.status,
-                                  label: 'Last: ${job.lastRun!.status}',
+                                  label: context.strings.automationsLastRun(
+                                    job.lastRun!.status,
+                                  ),
                                 )
                               : Text(
-                                  'No runs yet',
+                                  context.strings.automationsNoRunsYet,
                                   style: TextStyle(
                                     color: palette.subtle,
                                     fontSize: 11,

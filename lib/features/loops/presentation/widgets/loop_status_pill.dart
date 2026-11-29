@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/app_strings.dart';
 import '../../../../core/theme/compozy_theme.dart';
 import '../../domain/loop_run_result.dart';
 
@@ -51,6 +52,46 @@ IconData loopOutcomeIcon(LoopRunOutcome outcome) {
   }
 }
 
+/// Localized label for a loop run outcome.
+///
+/// Keeps the daemon's wire vocabulary in English for [LoopRunOutcome.unknown],
+/// which the caller renders from the raw status instead.
+String loopOutcomeLabel(BuildContext context, LoopRunOutcome outcome) {
+  final strings = context.strings;
+  switch (outcome) {
+    case LoopRunOutcome.queued:
+      return strings.loopsStatusQueued;
+    case LoopRunOutcome.running:
+      return strings.loopsStatusRunning;
+    case LoopRunOutcome.done:
+      return strings.loopsStatusDone;
+    case LoopRunOutcome.failed:
+      return strings.loopsStatusFailed;
+    case LoopRunOutcome.blocked:
+      return strings.loopsStatusBlocked;
+    case LoopRunOutcome.exhausted:
+      return strings.loopsStatusExhausted;
+    case LoopRunOutcome.stalled:
+      return strings.loopsStatusStalled;
+    case LoopRunOutcome.cancelled:
+      return strings.loopsStatusCancelled;
+    case LoopRunOutcome.noOp:
+      return strings.loopsStatusNoOp;
+    case LoopRunOutcome.unknown:
+      return strings.loopsStatusUnknown;
+  }
+}
+
+/// Localized status text for a run result: canonical for known outcomes,
+/// otherwise the raw daemon status.
+String loopRunStatusLabel(BuildContext context, LoopRunResult result) {
+  if (result.outcome != LoopRunOutcome.unknown) {
+    return loopOutcomeLabel(context, result.outcome);
+  }
+  final raw = result.status.trim();
+  return raw.isEmpty ? context.strings.loopsStatusUnknown : raw;
+}
+
 /// Compact pill rendering a loop run status with outcome-specific colour.
 ///
 /// Used by the catalog card, the details sheet and the run sheet result so a
@@ -71,7 +112,9 @@ class LoopStatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final outcome = LoopRunOutcome.fromWire(status);
     final color = loopOutcomeColor(context, outcome);
-    final label = outcome == LoopRunOutcome.unknown ? status.trim() : outcome.label;
+    final label = outcome == LoopRunOutcome.unknown
+        ? status.trim()
+        : loopOutcomeLabel(context, outcome);
 
     return Container(
       key: loopName == null ? null : Key('${keyPrefix}_$loopName'),
