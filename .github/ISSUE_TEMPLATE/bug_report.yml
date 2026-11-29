@@ -23,8 +23,6 @@ body:
         - Android (Emulator)
         - Android (Physical Device)
         - Linux Desktop
-        - macOS Desktop
-        - Windows Desktop
     validations:
       required: true
   - type: input

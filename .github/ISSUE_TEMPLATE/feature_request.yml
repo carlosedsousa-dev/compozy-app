@@ -22,7 +22,7 @@ body:
       options:
         - All platforms
         - Android
-        - Desktop (Linux / macOS / Windows)
+        - Desktop (Linux)
     validations:
       required: true
   - type: input
