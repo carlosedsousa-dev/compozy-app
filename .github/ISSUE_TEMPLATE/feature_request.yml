@@ -23,7 +23,6 @@ body:
         - All platforms
         - Android
         - Desktop (Linux / macOS / Windows)
-        - Web
     validations:
       required: true
   - type: input

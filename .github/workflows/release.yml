@@ -204,30 +204,19 @@ jobs:
             exit 1
           fi
 
-      - name: Build Web bundle (release)
-        run: flutter build web --release
-
-      - name: Package release artifacts
+      - name: Package release artifact
         env:
           VERSION: ${{ needs.guard.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/compozy-app-${VERSION}-android.apk"
-          (cd build/web && zip -r "../../dist/compozy-app-${VERSION}-web.zip" .)
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: compozy-app-android
           path: dist/compozy-app-${{ needs.guard.outputs.version }}-android.apk
-          if-no-files-found: error
-
-      - name: Upload Web bundle artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: compozy-app-web
-          path: dist/compozy-app-${{ needs.guard.outputs.version }}-web.zip
           if-no-files-found: error
 
       - name: Remove signing material
@@ -289,7 +278,6 @@ jobs:
           fi
           gh release create "v${VERSION}" \
             "dist/compozy-app-${VERSION}-android.apk" \
-            "dist/compozy-app-${VERSION}-web.zip" \
             --title "v${VERSION} (beta)" \
             --notes-file dist/release-notes.md \
             "${PRERELEASE_FLAG[@]}"

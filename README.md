@@ -11,7 +11,7 @@ Flutter client for a local [CompozyOS](https://github.com/compozy) daemon — se
 
 ## What It Is
 
-`compozy-app` is a cross-platform Flutter client (Android, desktop, and web) for monitoring and interacting with a local CompozyOS daemon. It provides:
+`compozy-app` is a Flutter client for **Android and Linux desktop** that monitors and interacts with a local CompozyOS daemon. Web access is provided by [CompozyOS](https://github.com/compozy) itself, not by this app. It provides:
 
 - **Sessions & live chat:** Browse active and recent sessions across workspaces, inspect transcripts, stream live agent output over Server-Sent Events (SSE), send prompts, view subagent hierarchies and tool-call pills, and approve or reject pending actions.
 - **Agent presence:** View registered agents, current status (`Needs you`, `Working`, `Idle`), active session counts, effective runtime details, and recent activity.
@@ -38,7 +38,7 @@ Flutter client for a local [CompozyOS](https://github.com/compozy) daemon — se
 
 - **Flutter SDK** (stable channel) with **Dart SDK `^3.14.0`** (per `pubspec.yaml`)
 - A running **CompozyOS daemon** reachable from the target device:
-  - Desktop / Web default: `http://localhost:2123`
+  - Desktop default: `http://localhost:2123`
   - Android emulator default: `http://10.0.2.2:2123`
   - On Android, loopback hosts (`localhost`, `127.0.0.1`, `[::1]`) are automatically normalized to `10.0.2.2` while preserving port and path. On physical mobile devices on a local network, enter your host machine's LAN IP.
 
@@ -69,7 +69,7 @@ Flutter client for a local [CompozyOS](https://github.com/compozy) daemon — se
 
 Settings are persisted locally on-device using `shared_preferences` (`SettingsRepository`):
 
-- **Base URL:** Defaults per platform (`http://10.0.2.2:2123` on Android; `http://localhost:2123` on desktop and web).
+- **Base URL:** Defaults per platform (`http://10.0.2.2:2123` on Android; `http://localhost:2123` on desktop).
 - **App / API Token (optional):** Sent as an `Authorization: Bearer <token>` header when configured.
 - **Active Workspace ID & Theme Mode:** Stored alongside connection preferences (`ThemeMode.dark` by default, switchable between dark, light, and system).
 - **First-run connect screen:** Validates HTTP/HTTPS URL format, offers quick shortcuts for Android emulator (`10.0.2.2:2123`) and local host (`localhost:2123`), tests `GET /api/openapi.json`, and persists `hasConfirmedConnection` once connected.
@@ -121,8 +121,8 @@ Current baseline: `flutter analyze` reports **0 issues** and `flutter test` pass
 
 ## CI/CD
 
-- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** Runs `flutter analyze` and `flutter test --reporter expanded` on every push and pull request targeting `main`, and builds the release web bundle (`flutter build web --release`).
-- **Release CD ([`.github/workflows/release.yml`](.github/workflows/release.yml)):** Triggers on annotated `vX.Y.Z` or pre-release `vX.Y.Z-<suffix>` tags (or manual `workflow_dispatch` with an existing tag). It runs a guard verifying the annotated tag, `main` ancestry, `pubspec.yaml` / `kAppVersion`, and [`CHANGELOG.md`](CHANGELOG.md) heading, re-runs static analysis and tests, builds the release Android APK and web bundle (`zip`), and publishes a GitHub Release (marked as a pre-release for `-<suffix>` tags) with notes extracted from [`CHANGELOG.md`](CHANGELOG.md). Release APKs are signed with the project release keystore supplied through four repository secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), and the build verifies the signature and fails rather than publishing an improperly signed APK.
+- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** Runs `flutter analyze` and `flutter test --reporter expanded` on every push and pull request targeting `main`.
+- **Release CD ([`.github/workflows/release.yml`](.github/workflows/release.yml)):** Triggers on annotated `vX.Y.Z` or pre-release `vX.Y.Z-<suffix>` tags (or manual `workflow_dispatch` with an existing tag). It runs a guard verifying the annotated tag, `main` ancestry, `pubspec.yaml` / `kAppVersion`, and [`CHANGELOG.md`](CHANGELOG.md) heading, re-runs static analysis and tests, builds the release Android APK, and publishes a GitHub Release (marked as a pre-release for `-<suffix>` tags) with notes extracted from [`CHANGELOG.md`](CHANGELOG.md). Release APKs are signed with the project release keystore supplied through four repository secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), and the build verifies the signature and fails rather than publishing an improperly signed APK.
 
 ## Contributing
 
