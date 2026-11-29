@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../../../core/network/compozy_api_client.dart';
 import '../../../core/presentation/app_shell.dart';
@@ -75,19 +76,20 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
   }
 
   String? _validateUrl(String? value) {
+    final strings = context.strings;
     if (value == null || value.trim().isEmpty) {
-      return 'Enter the daemon address';
+      return strings.setupValidateEmpty;
     }
     final trimmed = value.trim();
     final uri = Uri.tryParse(trimmed);
     if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
-      return 'Invalid URL. Expected format: http://host:port';
+      return strings.setupValidateInvalidUrl;
     }
     if (uri.scheme != 'http' && uri.scheme != 'https') {
-      return 'Scheme must be http or https';
+      return strings.setupValidateScheme;
     }
     if (uri.host.isEmpty) {
-      return 'Host cannot be empty';
+      return strings.setupValidateHost;
     }
     return null;
   }
@@ -104,6 +106,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
 
     final rawUrl = _urlController.text.trim();
     final normalizedUrl = normalizeCompozyBaseUrl(rawUrl, isAndroid: _isAndroid);
+    final strings = context.strings;
 
     try {
       if (widget.testConnectionOverride != null) {
@@ -124,7 +127,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
           return;
         } else {
           throw CompozyNetworkException(
-            message: 'Connection refused at $normalizedUrl',
+            message: strings.setupRefused(normalizedUrl),
           );
         }
       }
@@ -163,7 +166,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
           setState(() {
             _isTesting = false;
             _errorMessage =
-                'Unexpected response from daemon (HTTP ${response.statusCode})';
+                strings.setupUnexpectedResponse('${response.statusCode ?? 0}');
           });
         }
       }
@@ -173,15 +176,13 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.sendTimeout ||
           e.type == DioExceptionType.receiveTimeout) {
-        message = 'Timed out connecting to daemon ($normalizedUrl)';
+        message = strings.setupTimeout(normalizedUrl);
       } else if (e.type == DioExceptionType.connectionError) {
-        message =
-            'Connection refused at $normalizedUrl. Check that the daemon is running.';
+        message = strings.setupRefused(normalizedUrl);
       } else if (e.response?.statusCode == 404) {
-        message =
-            'Endpoint /api/openapi.json not found (HTTP 404). Check the host and port.';
+        message = strings.setupNotFound;
       } else {
-        message = e.message ?? 'Network error while connecting to the daemon';
+        message = e.message ?? strings.setupNetworkError;
       }
       setState(() {
         _isTesting = false;
@@ -191,7 +192,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
       if (!mounted) return;
       setState(() {
         _isTesting = false;
-        _errorMessage = 'Failed to test connection: $e';
+        _errorMessage = strings.setupTestFailed('$e');
       });
     }
   }
@@ -230,6 +231,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final strings = context.strings;
     final textScaler = MediaQuery.textScalerOf(context);
 
     return Scaffold(
@@ -270,7 +272,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
 
                     // Title
                     Text(
-                      'Connect to the daemon',
+                      strings.setupTitle,
                       style: TextStyle(
                         color: palette.fgStrong,
                         fontSize: textScaler.scale(24),
@@ -282,7 +284,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
 
                     // Subtitle / short line
                     Text(
-                      'The app talks to a local CompozyOS daemon to orchestrate agents and sessions.',
+                      strings.setupSubtitle,
                       style: TextStyle(
                         color: palette.muted,
                         fontSize: textScaler.scale(14),
@@ -293,7 +295,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
 
                     // URL Input Label
                     Text(
-                      'Daemon address',
+                      strings.setupDaemonAddress,
                       style: TextStyle(
                         color: palette.fg,
                         fontSize: textScaler.scale(13),
@@ -354,7 +356,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                               return const SizedBox.shrink();
                             }
                             return Semantics(
-                              label: 'Clear daemon address',
+                              label: strings.setupClearAddress,
                               button: true,
                               child: IconButton(
                                 icon: Icon(
@@ -394,7 +396,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'On Android, localhost refers to the device itself. Use 10.0.2.2 on emulators; on physical devices on the local network, use your machine\'s IP.',
+                                strings.setupAndroidHint,
                                 style: TextStyle(
                                   color: palette.muted,
                                   fontSize: textScaler.scale(12),
@@ -432,7 +434,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                             ),
                             const SizedBox(width: 12),
                             Text(
-                              'Testing connection...',
+                              strings.setupTesting,
                               style: TextStyle(
                                 color: palette.muted,
                                 fontSize: textScaler.scale(13),
@@ -464,7 +466,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Connected',
+                                    strings.setupConnected,
                                     style: TextStyle(
                                       color: palette.success,
                                       fontSize: textScaler.scale(14),
@@ -511,7 +513,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Connection failed',
+                                    strings.setupConnectionFailed,
                                     style: TextStyle(
                                       color: palette.danger,
                                       fontSize: textScaler.scale(13),
@@ -559,7 +561,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Continue',
+                              strings.setupContinue,
                               style: TextStyle(
                                 fontSize: textScaler.scale(14),
                                 fontWeight: FontWeight.w600,
@@ -595,7 +597,9 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                               const SizedBox(width: 8),
                             ],
                             Text(
-                              _isTesting ? 'Testing connection...' : 'Test connection',
+                              _isTesting
+                                  ? strings.setupTesting
+                                  : strings.setupTestConnection,
                               style: TextStyle(
                                 fontSize: textScaler.scale(14),
                                 fontWeight: FontWeight.w600,
@@ -623,7 +627,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                         ),
                       ),
                       child: Text(
-                        'Continue offline',
+                        strings.setupContinueOffline,
                         style: TextStyle(
                           fontSize: textScaler.scale(13),
                           fontWeight: FontWeight.w500,

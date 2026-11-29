@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/app_strings.dart';
 import '../settings/settings_repository.dart';
 import '../theme/compozy_theme.dart';
 import '../theme/theme_mode_toggle.dart';
@@ -41,6 +42,7 @@ class WorkspaceMenuSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
+    final strings = context.strings;
     final settings = ref.watch(settingsProvider);
     final activeAsync = ref.watch(activeWorkspaceProvider);
     final active = activeAsync.value;
@@ -88,7 +90,7 @@ class WorkspaceMenuSheet extends ConsumerWidget {
                     Divider(height: 1, thickness: 1, color: palette.lineSoft),
                     const SizedBox(height: 14),
                     Text(
-                      'Workspaces',
+                      strings.workspacesLabel,
                       style: TextStyle(
                         color: palette.muted,
                         fontSize: 12,
@@ -124,7 +126,7 @@ class WorkspaceMenuSheet extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Appearance',
+                        strings.appearanceLabel,
                         style: TextStyle(
                           color: palette.muted,
                           fontSize: 12,
@@ -141,7 +143,7 @@ class WorkspaceMenuSheet extends ConsumerWidget {
 
                   // Settings row that closes the sheet and pushes SettingsScreen
                   Semantics(
-                    label: 'Open Settings',
+                    label: strings.openSettings,
                     button: true,
                     child: Material(
                       color: Colors.transparent,
@@ -167,7 +169,7 @@ class WorkspaceMenuSheet extends ConsumerWidget {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    'Settings',
+                                    strings.settingsLabel,
                                     style: TextStyle(
                                       color: palette.fgStrong,
                                       fontSize: 14,
@@ -202,22 +204,23 @@ class WorkspaceMenuSheet extends ConsumerWidget {
     ActiveWorkspace? active,
   ) {
     final palette = context.palette;
+    final strings = context.strings;
     final workspace = active?.workspace;
 
     final String title;
     final String? subtitle;
     if (activeAsync.isLoading) {
-      title = 'Loading workspace…';
+      title = strings.loadingWorkspace;
       subtitle = null;
     } else if (workspace != null) {
       title = workspace.displayName;
       subtitle = workspace.displayName == workspace.id ? null : workspace.id;
     } else if (active?.needsSelection == true) {
-      title = 'Select workspace';
-      subtitle = 'Several workspaces are available. Choose one to continue.';
+      title = strings.selectWorkspaceTitle;
+      subtitle = strings.selectWorkspaceSubtitle;
     } else {
-      title = 'No workspace selected';
-      subtitle = 'The daemon has not reported any workspaces.';
+      title = strings.noWorkspaceTitle;
+      subtitle = strings.noWorkspaceSubtitle;
     }
 
     return Row(
@@ -290,11 +293,12 @@ class _WorkspaceOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final strings = context.strings;
 
     return Semantics(
       button: true,
       selected: isSelected,
-      label: 'Use workspace ${workspace.displayName}',
+      label: strings.useWorkspace(workspace.displayName),
       child: Material(
         color: isSelected ? palette.surface2 : palette.card,
         borderRadius: CompozyRadius.input,

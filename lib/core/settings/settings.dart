@@ -18,12 +18,23 @@ class Settings {
   /// Whether the user has explicitly confirmed the connection to the daemon.
   final bool hasConfirmedConnection;
 
+  /// Language override (`en` or `pt`). `null` follows the device locale.
+  final String? languageCode;
+
+  /// Whether the first-run onboarding has already been shown.
+  final bool hasSeenOnboarding;
+
+  /// Language overrides the app accepts; anything else falls back to system.
+  static const List<String> supportedLanguageCodes = <String>['en', 'pt'];
+
   const Settings({
     this.baseUrl = 'http://localhost:2123',
     this.apiToken,
     this.activeWorkspaceId,
     this.themeMode = ThemeMode.dark,
     this.hasConfirmedConnection = false,
+    this.languageCode,
+    this.hasSeenOnboarding = false,
   });
 
   /// Creates a copy of this [Settings] instance with the given fields replaced.
@@ -33,8 +44,11 @@ class Settings {
     String? activeWorkspaceId,
     ThemeMode? themeMode,
     bool? hasConfirmedConnection,
+    String? languageCode,
+    bool? hasSeenOnboarding,
     bool clearApiToken = false,
     bool clearActiveWorkspaceId = false,
+    bool clearLanguageCode = false,
   }) {
     return Settings(
       baseUrl: baseUrl ?? this.baseUrl,
@@ -45,6 +59,9 @@ class Settings {
       themeMode: themeMode ?? this.themeMode,
       hasConfirmedConnection:
           hasConfirmedConnection ?? this.hasConfirmedConnection,
+      languageCode:
+          clearLanguageCode ? null : (languageCode ?? this.languageCode),
+      hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
     );
   }
 
@@ -56,6 +73,8 @@ class Settings {
       'activeWorkspaceId': activeWorkspaceId,
       'themeMode': themeMode.name,
       'hasConfirmedConnection': hasConfirmedConnection,
+      'languageCode': languageCode,
+      'hasSeenOnboarding': hasSeenOnboarding,
     };
   }
 
@@ -98,6 +117,24 @@ class Settings {
       hasConfirmedConnection = false;
     }
 
+    final rawLanguage = map['languageCode'] ?? map['language_code'];
+    final normalizedLanguage = rawLanguage?.toString().trim().toLowerCase();
+    final languageCode =
+        Settings.supportedLanguageCodes.contains(normalizedLanguage)
+            ? normalizedLanguage
+            : null;
+
+    final rawOnboarding =
+        map['hasSeenOnboarding'] ?? map['has_seen_onboarding'];
+    final bool hasSeenOnboarding;
+    if (rawOnboarding is bool) {
+      hasSeenOnboarding = rawOnboarding;
+    } else if (rawOnboarding != null) {
+      hasSeenOnboarding = rawOnboarding.toString().toLowerCase() == 'true';
+    } else {
+      hasSeenOnboarding = false;
+    }
+
     return Settings(
       baseUrl: baseUrl,
       apiToken: apiToken?.isNotEmpty == true ? apiToken : null,
@@ -105,6 +142,8 @@ class Settings {
           activeWorkspaceId?.isNotEmpty == true ? activeWorkspaceId : null,
       themeMode: parsedTheme,
       hasConfirmedConnection: hasConfirmedConnection,
+      languageCode: languageCode,
+      hasSeenOnboarding: hasSeenOnboarding,
     );
   }
 
@@ -120,7 +159,9 @@ class Settings {
           apiToken == other.apiToken &&
           activeWorkspaceId == other.activeWorkspaceId &&
           themeMode == other.themeMode &&
-          hasConfirmedConnection == other.hasConfirmedConnection;
+          hasConfirmedConnection == other.hasConfirmedConnection &&
+          languageCode == other.languageCode &&
+          hasSeenOnboarding == other.hasSeenOnboarding;
 
   @override
   int get hashCode =>
@@ -128,9 +169,11 @@ class Settings {
       apiToken.hashCode ^
       activeWorkspaceId.hashCode ^
       themeMode.hashCode ^
-      hasConfirmedConnection.hashCode;
+      hasConfirmedConnection.hashCode ^
+      languageCode.hashCode ^
+      hasSeenOnboarding.hashCode;
 
   @override
   String toString() =>
-      'Settings(baseUrl: $baseUrl, apiToken: ${apiToken != null ? '***' : null}, activeWorkspaceId: $activeWorkspaceId, themeMode: $themeMode, hasConfirmedConnection: $hasConfirmedConnection)';
+      'Settings(baseUrl: $baseUrl, apiToken: ${apiToken != null ? '***' : null}, activeWorkspaceId: $activeWorkspaceId, themeMode: $themeMode, hasConfirmedConnection: $hasConfirmedConnection, languageCode: $languageCode, hasSeenOnboarding: $hasSeenOnboarding)';
 }

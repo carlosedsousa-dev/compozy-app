@@ -16,7 +16,11 @@ class _InMemorySettingsRepo implements SettingsRepository {
   Settings _settings;
 
   _InMemorySettingsRepo([Settings? initial])
-      : _settings = initial ?? const Settings(hasConfirmedConnection: true);
+      : _settings = initial ??
+            const Settings(
+              hasConfirmedConnection: true,
+              hasSeenOnboarding: true,
+            );
 
   @override
   Settings? get cachedSettings => _settings;
@@ -40,7 +44,7 @@ class _InMemorySettingsRepo implements SettingsRepository {
 
 List<Override> _createOverrides() {
   final settingsRepo = _InMemorySettingsRepo(
-    const Settings(hasConfirmedConnection: true),
+    const Settings(hasConfirmedConnection: true, hasSeenOnboarding: true),
   );
   return [
     sessionsProvider.overrideWith((ref) => Future.value(const [])),

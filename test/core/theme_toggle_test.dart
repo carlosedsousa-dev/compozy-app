@@ -18,7 +18,8 @@ class _InMemorySettingsRepo implements SettingsRepository {
   Settings _settings;
 
   _InMemorySettingsRepo([Settings? initial])
-      : _settings = initial ?? const Settings(themeMode: ThemeMode.dark);
+      : _settings = initial ??
+            const Settings(themeMode: ThemeMode.dark, hasSeenOnboarding: true);
 
   @override
   Settings? get cachedSettings => _settings;
@@ -197,7 +198,11 @@ void main() {
 
     testWidgets('CompozyApp reactively switches ThemeData when themeMode changes', (tester) async {
       final repo = _InMemorySettingsRepo(
-        const Settings(themeMode: ThemeMode.dark, hasConfirmedConnection: true),
+        const Settings(
+          themeMode: ThemeMode.dark,
+          hasConfirmedConnection: true,
+          hasSeenOnboarding: true,
+        ),
       );
 
       await tester.pumpWidget(

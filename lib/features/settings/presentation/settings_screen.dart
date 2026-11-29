@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_info.dart';
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/network/compozy_api_client.dart';
 import '../../../core/network/health_checker.dart';
 import '../../../core/presentation/compozy_feedback.dart';
@@ -12,6 +13,7 @@ import '../../../core/settings/settings_repository.dart';
 import '../../../core/theme/compozy_theme.dart';
 import '../../../core/theme/theme_mode_toggle.dart';
 import '../../connection/presentation/connection_banner.dart';
+import '../../onboarding/presentation/onboarding_screen.dart';
 
 /// Screen allowing the user to view and modify CompozyOS daemon settings,
 /// including Base URL, API Token, and active workspace, along with
@@ -376,6 +378,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _buildWorkspaceCard(context),
                       const SizedBox(height: 16),
                       _buildThemeCard(context),
+                      const SizedBox(height: 16),
+                      _buildLanguageCard(context),
+                      const SizedBox(height: 16),
+                      _buildOnboardingCard(context),
                       const SizedBox(height: 20),
                       _buildActions(context),
                       const SizedBox(height: 24),
@@ -504,6 +510,166 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 12),
           const ThemeModeToggle.segmented(key: Key('settings_theme_mode_toggle')),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLanguageCard(BuildContext context) {
+    final palette = context.palette;
+    final strings = context.strings;
+    final currentCode = ref.watch(settingsProvider).languageCode;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: CompozyRadius.card,
+        border: Border.all(color: palette.line, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.translate, size: 16, color: palette.fgStrong),
+              const SizedBox(width: 8),
+              Semantics(
+                header: true,
+                child: Text(
+                  strings.settingsLanguageTitle,
+                  style: TextStyle(
+                    color: palette.fgStrong,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            strings.settingsLanguageDescription,
+            style: TextStyle(color: palette.muted, fontSize: 12, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          Column(
+            key: const Key('settings_language_selector'),
+            children: [
+              _LanguageOption(
+                key: const Key('language_option_system'),
+                label: strings.languageSystem,
+                detail: strings.languageSystemDetail,
+                isSelected: currentCode == null,
+                onTap: () => _selectLanguage(null),
+              ),
+              const SizedBox(height: 6),
+              _LanguageOption(
+                key: const Key('language_option_en'),
+                label: strings.languageEnglish,
+                isSelected: currentCode == 'en',
+                onTap: () => _selectLanguage('en'),
+              ),
+              const SizedBox(height: 6),
+              _LanguageOption(
+                key: const Key('language_option_pt'),
+                label: strings.languagePortuguese,
+                isSelected: currentCode == 'pt',
+                onTap: () => _selectLanguage('pt'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _selectLanguage(String? languageCode) async {
+    compozyHaptic();
+    await ref.read(settingsProvider.notifier).updateLanguageCode(languageCode);
+  }
+
+  Widget _buildOnboardingCard(BuildContext context) {
+    final palette = context.palette;
+    final strings = context.strings;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: CompozyRadius.card,
+        border: Border.all(color: palette.line, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              strings.settingsOnboardingTitle,
+              style: TextStyle(
+                color: palette.fgStrong,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            strings.settingsOnboardingDescription,
+            style: TextStyle(color: palette.muted, fontSize: 12, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          Semantics(
+            button: true,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const Key('settings_replay_onboarding_button'),
+                borderRadius: CompozyRadius.input,
+                onTap: _replayOnboarding,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        Icon(Icons.replay, size: 18, color: palette.fg),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            strings.settingsReplayOnboarding,
+                            style: TextStyle(
+                              color: palette.fgStrong,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: palette.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _replayOnboarding() async {
+    compozyHaptic();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => OnboardingScreen(
+          replay: true,
+          onFinished: () => Navigator.of(routeContext).pop(),
+        ),
       ),
     );
   }
@@ -1099,6 +1265,86 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One selectable language row: label, optional detail and a check when active.
+class _LanguageOption extends StatelessWidget {
+  final String label;
+  final String? detail;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _LanguageOption({
+    super.key,
+    required this.label,
+    this.detail,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: Material(
+        color: isSelected ? palette.surface2 : Colors.transparent,
+        borderRadius: CompozyRadius.input,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: CompozyRadius.input,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: CompozyRadius.input,
+              border: Border.all(
+                color: isSelected ? palette.lineStrong : palette.line,
+                width: 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: palette.fgStrong,
+                          fontSize: 13,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      if (detail != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          detail!,
+                          style: TextStyle(
+                            color: palette.muted,
+                            fontSize: 11,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (isSelected)
+                  Icon(Icons.check, size: 18, color: palette.fgStrong),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

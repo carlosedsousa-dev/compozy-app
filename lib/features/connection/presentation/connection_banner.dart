@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/network/health_checker.dart';
 import '../../../../core/theme/compozy_theme.dart';
+import '../../../../core/i18n/app_strings.dart';
 
 /// Latest daemon reachability result, including the failure detail.
 class ConnectionReport {
@@ -28,9 +29,7 @@ final connectionReportProvider = FutureProvider<ConnectionReport>((ref) async {
   final healthChecker = ref.watch(healthCheckerProvider);
   final isOnline = await healthChecker.checkHealth();
   if (isOnline) return const ConnectionReport.online();
-  return ConnectionReport.offline(
-    healthChecker.lastError ?? 'The daemon did not respond.',
-  );
+  return ConnectionReport.offline(healthChecker.lastError);
 });
 
 /// Boolean view of [connectionReportProvider], kept for existing consumers.
@@ -55,13 +54,16 @@ class ConnectionStatusPill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final asyncReport = ref.watch(connectionReportProvider);
+    final strings = context.strings;
 
     final bool isChecking = asyncReport.isLoading;
     final bool isOnline = asyncReport.value?.isOnline ?? false;
     final statusColor = isChecking
         ? palette.muted
         : (isOnline ? palette.success : palette.danger);
-    final label = isChecking ? 'Checking…' : (isOnline ? 'online' : 'offline');
+    final label = isChecking
+        ? strings.connectionChecking
+        : (isOnline ? strings.connectionOnline : strings.connectionOffline);
     final key = isChecking
         ? 'connection_pill_checking'
         : (isOnline ? 'connection_pill_online' : 'connection_pill_offline');
@@ -100,16 +102,16 @@ class ConnectionStatusPill extends ConsumerWidget {
     );
 
     final semanticsLabel = isChecking
-        ? 'Checking daemon connection'
+        ? strings.connectionCheckingSemantics
         : (isOnline
-            ? 'Daemon connected (online). Opens connection details.'
-            : 'Daemon disconnected (offline). Opens connection details.');
+            ? strings.connectionOnlineSemantics
+            : strings.connectionOfflineSemantics);
 
     return Semantics(
       label: semanticsLabel,
       button: onTap != null,
       child: Tooltip(
-        message: 'Connection details',
+        message: strings.connectionDetailsTooltip,
         child: Material(
           color: Colors.transparent,
           child: InkWell(

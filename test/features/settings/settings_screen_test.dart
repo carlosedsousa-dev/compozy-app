@@ -532,7 +532,7 @@ void main() {
       expect(find.text('About'), findsOneWidget);
       expect(aboutFinder, findsOneWidget);
       final aboutText = tester.widget<Text>(aboutFinder).data;
-      expect(aboutText, contains('v0.1.0'));
+      expect(aboutText, contains('v0.2.0'));
       expect(aboutText, contains('beta'));
     });
   });

@@ -98,6 +98,25 @@ class SettingsNotifier extends StateNotifier<Settings> {
     state = updated;
     await _repository.saveSettings(updated);
   }
+
+  /// Updates and persists the language override. `null` follows the device.
+  Future<void> updateLanguageCode(String? languageCode) async {
+    _userModified = true;
+    final updated = state.copyWith(
+      languageCode: languageCode,
+      clearLanguageCode: languageCode == null || languageCode.isEmpty,
+    );
+    state = updated;
+    await _repository.saveSettings(updated);
+  }
+
+  /// Updates and persists whether the first-run onboarding was seen.
+  Future<void> setOnboardingSeen(bool seen) async {
+    _userModified = true;
+    final updated = state.copyWith(hasSeenOnboarding: seen);
+    state = updated;
+    await _repository.saveSettings(updated);
+  }
 }
 
 /// Riverpod provider for reactive [Settings] access and updates.
@@ -163,6 +182,8 @@ class SettingsRepositoryImpl implements SettingsRepository {
   static const String _keyActiveWorkspaceId = 'compozy_active_workspace_id';
   static const String _keyThemeMode = 'compozy_theme_mode';
   static const String _keyConfirmedConnection = 'compozy_confirmed_connection';
+  static const String _keyLanguageCode = 'compozy_language_code';
+  static const String _keyOnboardingSeen = 'compozy_onboarding_seen';
 
   Settings _readFromPrefs(SharedPreferences prefs) {
     final rawBaseUrl = prefs.getString(_keyBaseUrl) ??
@@ -211,6 +232,18 @@ class SettingsRepositoryImpl implements SettingsRepository {
         prefs.getBool('has_confirmed_connection') ??
         false;
 
+    final rawLanguage = prefs.getString(_keyLanguageCode)?.trim().toLowerCase();
+    final languageCode =
+        Settings.supportedLanguageCodes.contains(rawLanguage)
+            ? rawLanguage
+            : null;
+
+    final hasSeenOnboarding =
+        prefs.getBool(_keyOnboardingSeen) ??
+        prefs.getBool('hasSeenOnboarding') ??
+        prefs.getBool('has_seen_onboarding') ??
+        false;
+
     return Settings(
       baseUrl: baseUrl,
       apiToken: apiToken?.isNotEmpty == true ? apiToken : null,
@@ -218,6 +251,8 @@ class SettingsRepositoryImpl implements SettingsRepository {
           activeWorkspaceId?.isNotEmpty == true ? activeWorkspaceId : null,
       themeMode: themeMode,
       hasConfirmedConnection: hasConfirmedConnection,
+      languageCode: languageCode,
+      hasSeenOnboarding: hasSeenOnboarding,
     );
   }
 
@@ -291,6 +326,15 @@ class SettingsRepositoryImpl implements SettingsRepository {
         'hasConfirmedConnection', settings.hasConfirmedConnection);
     await prefs.setBool(
         'has_confirmed_connection', settings.hasConfirmedConnection);
+
+    final languageCode = settings.languageCode;
+    if (languageCode != null && languageCode.isNotEmpty) {
+      await prefs.setString(_keyLanguageCode, languageCode);
+    } else {
+      await prefs.remove(_keyLanguageCode);
+    }
+
+    await prefs.setBool(_keyOnboardingSeen, settings.hasSeenOnboarding);
 
     _cachedSettings = settings;
   }

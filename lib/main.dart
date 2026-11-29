@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/i18n/app_strings.dart';
 import 'core/settings/settings_repository.dart';
 import 'core/theme/compozy_theme.dart';
-import 'features/connection/presentation/connection_gate.dart';
+import 'features/onboarding/presentation/launch_gate.dart';
 
 void main() {
   runApp(const ProviderScope(child: CompozyApp()));
@@ -23,7 +24,16 @@ class CompozyApp extends ConsumerWidget {
       theme: CompozyTheme.lightTheme,
       darkTheme: CompozyTheme.darkTheme,
       themeMode: settings.themeMode,
-      home: const ConnectionGate(),
+      // `null` follows the platform locale; an override pins the app locale.
+      locale: appLocaleOverride(settings.languageCode),
+      supportedLocales: supportedAppLocales,
+      localeListResolutionCallback: (locales, supported) =>
+          resolveAppLocale(locales?.isNotEmpty == true ? locales!.first : null),
+      localizationsDelegates: const [
+        ...GlobalMaterialLocalizations.delegates,
+        AppStrings.delegate,
+      ],
+      home: const AppLaunchGate(),
     );
   }
 }

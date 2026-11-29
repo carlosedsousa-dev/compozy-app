@@ -6,6 +6,25 @@ All notable changes to this project will be documented in this file following [K
 
 <!-- Add unreleased changes here under Added, Changed, Deprecated, Removed, Fixed, or Security. -->
 
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- English and Brazilian Portuguese localization with a typed string table: the app follows the device locale (`pt*` → pt-BR, everything else → English) and Settings offers a manual System/English/Português override.
+- Three-page first-run onboarding (what CompozyOS is, what this client does, how to connect) with animated pages, a page indicator, Skip/Next, a persisted "seen" flag, and a Settings row that replays it.
+- Real workspace discovery through `GET /api/workspaces`, with the shell header and connection surfaces showing the daemon-reported identity instead of a fabricated name.
+- Single connection status affordance in the shell header: the compact pill opens one modal (bottom sheet on phones, dialog from 600dp) with status, base URL, workspace, last error, retry, settings and disconnect.
+- Workspace-scoped session and loop support for the daemon 0.8.0 API, including `exhausted` and `stalled` loop outcomes in the catalog and automation history.
+- Animated tab transitions between Sessions, Agents, Loops and Automations.
+
+### Removed
+
+- Web target (the client ships for Android and desktop only).
+
+### Changed
+
+- Bumped the app version to 0.2.0.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added

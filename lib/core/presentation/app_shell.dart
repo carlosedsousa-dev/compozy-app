@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/app_strings.dart';
 import '../theme/compozy_theme.dart';
 import '../theme/theme_mode_toggle.dart';
 import '../../features/agents/presentation/agents_screen.dart';
@@ -166,11 +167,20 @@ class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
     );
   }
 
-  String _workspaceLabel(AsyncValue<ActiveWorkspace> activeWorkspace) {
+  String _workspaceLabel(
+    BuildContext context,
+    AsyncValue<ActiveWorkspace> activeWorkspace,
+  ) {
+    final strings = context.strings;
     return activeWorkspace.when(
-      data: (active) => active.label,
-      loading: () => 'Loading workspace…',
-      error: (_, _) => 'No workspace selected',
+      data: (active) {
+        final workspace = active.workspace;
+        if (workspace != null) return workspace.displayName;
+        if (active.needsSelection) return strings.selectWorkspace;
+        return strings.noWorkspaceSelected;
+      },
+      loading: () => strings.loadingWorkspace,
+      error: (_, _) => strings.noWorkspaceSelected,
     );
   }
 
@@ -178,9 +188,10 @@ class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
     AsyncValue<ActiveWorkspace> activeWorkspace,
   ) {
     final palette = context.palette;
+    final strings = context.strings;
     final textScaler = MediaQuery.textScalerOf(context);
     final toolbarHeight = textScaler.scale(52.0).clamp(52.0, 72.0);
-    final workspaceLabel = _workspaceLabel(activeWorkspace);
+    final workspaceLabel = _workspaceLabel(context, activeWorkspace);
 
     return PreferredSize(
       preferredSize: Size.fromHeight(toolbarHeight),
@@ -197,11 +208,11 @@ class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
           elevation: 0,
           titleSpacing: 8,
           title: Semantics(
-            label: 'Workspace menu',
+            label: strings.workspaceMenuSemantics,
             hint: workspaceLabel,
             button: true,
             child: Tooltip(
-              message: 'Open workspace menu',
+              message: strings.openWorkspaceMenu,
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
@@ -301,6 +312,7 @@ class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
     AsyncValue<ActiveWorkspace> activeWorkspace,
   ) {
     final palette = context.palette;
+    final strings = context.strings;
     final textScaler = MediaQuery.textScalerOf(context);
     final scale = textScaler.scale(1.0);
     final isNarrowOrScaled = constraints.maxWidth <= 340 || scale >= 1.25;
@@ -337,42 +349,42 @@ class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
           ),
           type: BottomNavigationBarType.fixed,
           elevation: 0,
-          items: const [
+          items: [
             BottomNavigationBarItem(
-              icon: Padding(
+              icon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.chat_bubble_outline, size: 20),
               ),
-              activeIcon: _NavPill(icon: Icons.chat_bubble),
-              label: 'Sessions',
-              tooltip: 'Sessions',
+              activeIcon: const _NavPill(icon: Icons.chat_bubble),
+              label: strings.navSessions,
+              tooltip: strings.navSessions,
             ),
             BottomNavigationBarItem(
-              icon: Padding(
+              icon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.hub_outlined, size: 20),
               ),
-              activeIcon: _NavPill(icon: Icons.hub),
-              label: 'Agents',
-              tooltip: 'Agents',
+              activeIcon: const _NavPill(icon: Icons.hub),
+              label: strings.navAgents,
+              tooltip: strings.navAgents,
             ),
             BottomNavigationBarItem(
-              icon: Padding(
+              icon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.all_inclusive, size: 20),
               ),
-              activeIcon: _NavPill(icon: Icons.all_inclusive),
-              label: 'Loops',
-              tooltip: 'Loops',
+              activeIcon: const _NavPill(icon: Icons.all_inclusive),
+              label: strings.navLoops,
+              tooltip: strings.navLoops,
             ),
             BottomNavigationBarItem(
-              icon: Padding(
+              icon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.schedule_outlined, size: 20),
               ),
-              activeIcon: _NavPill(icon: Icons.schedule),
-              label: 'Automations',
-              tooltip: 'Automations',
+              activeIcon: const _NavPill(icon: Icons.schedule),
+              label: strings.navAutomations,
+              tooltip: strings.navAutomations,
             ),
           ],
         ),
@@ -382,6 +394,7 @@ class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
 
   Widget _buildDesktopLayout(AsyncValue<ActiveWorkspace> activeWorkspace) {
     final palette = context.palette;
+    final strings = context.strings;
 
     return Scaffold(
       backgroundColor: palette.desk,
@@ -406,22 +419,22 @@ class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
                 NavigationRailDestination(
                   icon: const Icon(Icons.chat_bubble_outline),
                   selectedIcon: Icon(Icons.chat_bubble, color: palette.fgStrong),
-                  label: const Text('Sessions'),
+                  label: Text(strings.navSessions),
                 ),
                 NavigationRailDestination(
                   icon: const Icon(Icons.hub_outlined),
                   selectedIcon: Icon(Icons.hub, color: palette.fgStrong),
-                  label: const Text('Agents'),
+                  label: Text(strings.navAgents),
                 ),
                 NavigationRailDestination(
                   icon: const Icon(Icons.all_inclusive),
                   selectedIcon: Icon(Icons.all_inclusive, color: palette.fgStrong),
-                  label: const Text('Loops'),
+                  label: Text(strings.navLoops),
                 ),
                 NavigationRailDestination(
                   icon: const Icon(Icons.schedule_outlined),
                   selectedIcon: Icon(Icons.schedule, color: palette.fgStrong),
-                  label: const Text('Automations'),
+                  label: Text(strings.navAutomations),
                 ),
               ],
             ),

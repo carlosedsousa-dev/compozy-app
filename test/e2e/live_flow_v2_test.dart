@@ -387,6 +387,7 @@ void main() {
             activeWorkspaceId: 'ws-e2e-v2',
             themeMode: ThemeMode.dark,
             hasConfirmedConnection: true,
+            hasSeenOnboarding: true,
           ),
         );
 
@@ -736,7 +737,11 @@ void main() {
         final apiClient = CompozyApiClient(dio: dio);
 
         final settingsRepo = _InMemorySettingsRepo(
-          const Settings(themeMode: ThemeMode.dark, hasConfirmedConnection: true),
+          const Settings(
+            themeMode: ThemeMode.dark,
+            hasConfirmedConnection: true,
+            hasSeenOnboarding: true,
+          ),
         );
 
         await tester.pumpWidget(

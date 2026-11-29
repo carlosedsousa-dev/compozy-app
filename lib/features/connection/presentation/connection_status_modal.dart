@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/app_strings.dart';
 import '../../../core/presentation/settings_route.dart';
 import '../../../core/presentation/workspace_catalog.dart';
 import '../../../core/settings/settings_repository.dart';
@@ -118,9 +119,13 @@ class _ConnectionStatusPanel extends ConsumerWidget {
     final isOnline = report?.isOnline ?? false;
     final error = report?.error;
 
+    final strings = context.strings;
     final workspace = workspaceAsync.value;
-    final workspaceLabel = workspace?.label ?? 'No workspace selected';
-    final workspaceDetail = _workspaceDetail(workspace);
+    final workspaceLabel = workspace?.workspace?.displayName ??
+        (workspace?.needsSelection == true
+            ? strings.selectWorkspace
+            : strings.connectionNoWorkspace);
+    final workspaceDetail = _workspaceDetail(strings, workspace);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -143,7 +148,7 @@ class _ConnectionStatusPanel extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                'Daemon connection',
+                strings.connectionModalTitle,
                 style: TextStyle(
                   color: palette.fgStrong,
                   fontSize: 16,
@@ -159,7 +164,7 @@ class _ConnectionStatusPanel extends ConsumerWidget {
             const SizedBox(width: 4),
             IconButton(
               key: const Key('connection_modal_close'),
-              tooltip: 'Close',
+              tooltip: strings.connectionClose,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
               padding: EdgeInsets.zero,
               icon: Icon(Icons.close, size: 18, color: palette.muted),
@@ -178,10 +183,12 @@ class _ConnectionStatusPanel extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _InfoRow(
-                label: 'Status',
+                label: strings.connectionStatusLabel,
                 value: isChecking
-                    ? 'Checking…'
-                    : (isOnline ? 'Online' : 'Offline'),
+                    ? strings.connectionCheckingShort
+                    : (isOnline
+                        ? strings.connectionStatusOnline
+                        : strings.connectionStatusOffline),
                 valueColor: isChecking
                     ? palette.muted
                     : (isOnline ? palette.success : palette.danger),
@@ -189,14 +196,14 @@ class _ConnectionStatusPanel extends ConsumerWidget {
               ),
               _divider(palette),
               _InfoRow(
-                label: 'Base URL',
+                label: strings.connectionBaseUrlLabel,
                 value: settings.baseUrl,
                 monospace: true,
                 valueKey: const Key('connection_modal_base_url'),
               ),
               _divider(palette),
               _InfoRow(
-                label: 'Workspace',
+                label: strings.connectionWorkspaceLabel,
                 value: workspaceLabel,
                 detail: workspaceDetail,
                 valueKey: const Key('connection_modal_workspace'),
@@ -218,7 +225,7 @@ class _ConnectionStatusPanel extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Last error',
+                  strings.connectionLastError,
                   style: TextStyle(
                     color: palette.danger,
                     fontSize: 12,
@@ -227,7 +234,7 @@ class _ConnectionStatusPanel extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  error ?? 'The daemon did not respond.',
+                  error ?? strings.connectionDefaultError,
                   style: TextStyle(
                     color: palette.fg,
                     fontSize: 12,
@@ -260,7 +267,7 @@ class _ConnectionStatusPanel extends ConsumerWidget {
             ),
           ),
           child: Text(
-            isChecking ? 'Checking…' : 'Retry',
+            isChecking ? strings.connectionCheckingShort : strings.connectionRetry,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ),
@@ -282,8 +289,8 @@ class _ConnectionStatusPanel extends ConsumerWidget {
               borderRadius: CompozyRadius.pill,
             ),
           ),
-          child: const Text(
-            'Open Settings',
+          child: Text(
+            strings.connectionOpenSettings,
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ),
@@ -300,7 +307,7 @@ class _ConnectionStatusPanel extends ConsumerWidget {
             ),
           ),
           child: Text(
-            'Disconnect',
+            strings.connectionDisconnect,
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -312,16 +319,19 @@ class _ConnectionStatusPanel extends ConsumerWidget {
     );
   }
 
-  static String? _workspaceDetail(ActiveWorkspace? workspace) {
+  static String? _workspaceDetail(
+    AppStrings strings,
+    ActiveWorkspace? workspace,
+  ) {
     if (workspace == null) return null;
     final resolved = workspace.workspace;
     if (resolved != null) {
       return resolved.displayName == resolved.id ? null : resolved.id;
     }
     if (workspace.needsSelection) {
-      return 'Multiple workspaces reported. Choose one from the workspace menu.';
+      return strings.connectionWorkspaceMulti;
     }
-    return 'The daemon has not reported any workspaces.';
+    return strings.connectionWorkspaceNone;
   }
 
   Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
@@ -356,10 +366,15 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final strings = context.strings;
     final color = isChecking
         ? palette.muted
         : (isOnline ? palette.success : palette.danger);
-    final label = isChecking ? 'Checking…' : (isOnline ? 'Online' : 'Offline');
+    final label = isChecking
+        ? strings.connectionCheckingShort
+        : (isOnline
+            ? strings.connectionStatusOnline
+            : strings.connectionStatusOffline);
 
     return Container(
       key: const Key('connection_modal_status'),
@@ -463,6 +478,7 @@ class _DisconnectConfirmationDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final strings = context.strings;
 
     return AlertDialog(
       key: const Key('connection_disconnect_confirmation'),
@@ -473,7 +489,7 @@ class _DisconnectConfirmationDialog extends StatelessWidget {
         side: BorderSide(color: palette.line, width: 1),
       ),
       title: Text(
-        'Disconnect from daemon?',
+        strings.connectionDisconnectTitle,
         style: TextStyle(
           color: palette.fgStrong,
           fontSize: 16,
@@ -481,8 +497,7 @@ class _DisconnectConfirmationDialog extends StatelessWidget {
         ),
       ),
       content: Text(
-        'The confirmed connection is cleared and the setup screen opens. '
-        'Your saved address is kept, so you can reconnect at any time.',
+        strings.connectionDisconnectBody,
         style: TextStyle(color: palette.muted, fontSize: 13, height: 1.45),
       ),
       actions: [
@@ -490,7 +505,7 @@ class _DisconnectConfirmationDialog extends StatelessWidget {
           key: const Key('connection_disconnect_cancel'),
           onPressed: () => Navigator.of(context).pop(false),
           style: TextButton.styleFrom(foregroundColor: palette.muted),
-          child: const Text('Cancel'),
+          child: Text(strings.connectionCancel),
         ),
         TextButton(
           key: const Key('connection_disconnect_confirm'),
@@ -499,7 +514,7 @@ class _DisconnectConfirmationDialog extends StatelessWidget {
             Navigator.of(context).pop(true);
           },
           style: TextButton.styleFrom(foregroundColor: palette.danger),
-          child: const Text('Disconnect'),
+          child: Text(strings.connectionDisconnect),
         ),
       ],
     );
