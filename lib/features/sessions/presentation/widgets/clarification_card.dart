@@ -9,15 +9,17 @@ import 'session_badges.dart';
 /// One pending agent question rendered as an actionable card.
 ///
 /// Layout mirrors [ApprovalCard]: attention border, agent identity, the
-/// question, selectable choices (or free text), an inline failure surface and
-/// a single inverted monochrome submit pill. Expired questions stay visible
-/// but every control is disabled and the deadline is labelled.
+/// question, selectable choices with an "Other answer" reveal for free text
+/// (or a bare free-text field when no choices exist), an inline failure
+/// surface and a single inverted monochrome submit pill. Expired questions
+/// stay visible but every control is disabled and the deadline is labelled.
 class ClarificationCard extends StatefulWidget {
   final Clarification clarification;
   final bool isSubmitting;
   final String? errorMessage;
 
-  /// Called with exactly one of [choiceIndex] or [text].
+  /// Called with the selected [choiceIndex], [text], or both when the user
+  /// picked a choice and wrote something else. Never called with neither.
   final void Function({int? choiceIndex, String? text})? onSubmit;
 
   /// Injectable clock so tests can pin "expired" without waiting.
@@ -40,6 +42,10 @@ class _ClarificationCardState extends State<ClarificationCard> {
   late final TextEditingController _textController;
   int? _selectedChoice;
 
+  /// Reveals the free-text field next to the choices. Collapsed by default so a
+  /// card with choices stays compact.
+  bool _showOtherAnswer = false;
+
   @override
   void initState() {
     super.initState();
@@ -56,9 +62,17 @@ class _ClarificationCardState extends State<ClarificationCard> {
 
   bool get _isLocked => _isExpired || widget.isSubmitting;
 
+  /// A draft only counts while its field is on screen: collapsing "Other
+  /// answer" keeps what was typed but stops it from being submitted unseen.
+  bool get _textFieldVisible =>
+      !widget.clarification.hasChoices || _showOtherAnswer;
+
+  String get _visibleText =>
+      _textFieldVisible ? _textController.text.trim() : '';
+
   bool get _canSubmit {
     if (_isLocked) return false;
-    return _selectedChoice != null || _textController.text.trim().isNotEmpty;
+    return _selectedChoice != null || _visibleText.isNotEmpty;
   }
 
   void _selectChoice(int index) {
@@ -66,27 +80,27 @@ class _ClarificationCardState extends State<ClarificationCard> {
     compozyHaptic();
     setState(() {
       _selectedChoice = index;
-      // A typed answer and a choice are mutually exclusive on the wire.
-      _textController.clear();
     });
   }
 
-  void _onTextChanged(String value) {
-    final hasText = value.trim().isNotEmpty;
+  void _toggleOtherAnswer() {
+    if (_isLocked) return;
+    compozyHaptic();
     setState(() {
-      if (hasText) _selectedChoice = null;
+      _showOtherAnswer = !_showOtherAnswer;
     });
   }
 
   void _submit() {
     if (!_canSubmit) return;
     compozyHaptic();
-    final text = _textController.text.trim();
-    if (text.isNotEmpty) {
-      widget.onSubmit?.call(text: text);
-    } else if (_selectedChoice != null) {
-      widget.onSubmit?.call(choiceIndex: _selectedChoice);
-    }
+    final text = _visibleText;
+    // A choice and a free-text answer can coexist: the daemon accepts both
+    // fields, and at least one is always present here.
+    widget.onSubmit?.call(
+      choiceIndex: _selectedChoice,
+      text: text.isEmpty ? null : text,
+    );
   }
 
   @override
@@ -128,6 +142,16 @@ class _ClarificationCardState extends State<ClarificationCard> {
           if (clarification.hasChoices) ...[
             const SizedBox(height: 12),
             _buildChoices(context, palette),
+            const SizedBox(height: 4),
+            _buildOtherAnswerToggle(palette, strings),
+            if (_showOtherAnswer) ...[
+              const SizedBox(height: 4),
+              _buildTextField(
+                palette,
+                hint: strings.clarificationAnswerHint,
+                enabled: !_isLocked,
+              ),
+            ],
           ] else ...[
             const SizedBox(height: 12),
             _buildTextField(
@@ -341,6 +365,61 @@ class _ClarificationCardState extends State<ClarificationCard> {
     );
   }
 
+  /// Secondary affordance that reveals the free-text field beside the choices,
+  /// so a question with fixed options still accepts something else.
+  Widget _buildOtherAnswerToggle(
+    CompozyPalette palette,
+    AppStrings strings,
+  ) {
+    final enabled = !_isLocked;
+    final color = enabled ? palette.muted : palette.subtle;
+    final label = _showOtherAnswer
+        ? strings.clarificationOtherAnswerHide
+        : strings.clarificationOtherAnswer;
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      expanded: _showOtherAnswer,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key(
+            'clarification_other_toggle_${widget.clarification.requestId}',
+          ),
+          borderRadius: CompozyRadius.input,
+          onTap: enabled ? _toggleOtherAnswer : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _showOtherAnswer ? Icons.expand_less : Icons.edit_outlined,
+                    size: 14,
+                    color: color,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTextField(
     CompozyPalette palette, {
     required String hint,
@@ -363,7 +442,7 @@ class _ClarificationCardState extends State<ClarificationCard> {
         minLines: 1,
         maxLines: 3,
         textInputAction: TextInputAction.send,
-        onChanged: _onTextChanged,
+        onChanged: (_) => setState(() {}),
         onSubmitted: (_) => _submit(),
         style: TextStyle(color: palette.fg, fontSize: 13),
         cursorColor: palette.fgStrong,

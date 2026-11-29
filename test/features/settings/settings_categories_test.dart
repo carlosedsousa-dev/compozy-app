@@ -1,8 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:compozy_app/core/i18n/app_strings.dart';
+import 'package:compozy_app/core/network/compozy_api_client.dart';
 import 'package:compozy_app/core/network/health_checker.dart';
 import 'package:compozy_app/core/presentation/settings_route.dart';
 import 'package:compozy_app/core/presentation/workspace_catalog.dart';
@@ -11,6 +15,49 @@ import 'package:compozy_app/core/settings/settings_repository.dart';
 import 'package:compozy_app/core/theme/compozy_theme.dart';
 import 'package:compozy_app/features/connection/presentation/connection_banner.dart';
 import 'package:compozy_app/features/settings/presentation/about_settings_page.dart';
+import 'package:dio/dio.dart';
+
+/// Serves (or refuses) `GET /api/status` without touching the network.
+class _StatusAdapter implements HttpClientAdapter {
+  final int statusCode;
+  final String body;
+
+  _StatusAdapter({
+    this.statusCode = 200,
+    this.body = '{"daemon":{"status":"running","version":"0.8.0"}}',
+  });
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (statusCode >= 400) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response(requestOptions: options, statusCode: statusCode),
+      );
+    }
+    return ResponseBody.fromString(
+      body,
+      statusCode,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+CompozyApiClient _statusClient(_StatusAdapter adapter) {
+  final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+  dio.httpClientAdapter = adapter;
+  return CompozyApiClient(dio: dio);
+}
 
 class _InMemorySettingsRepository implements SettingsRepository {
   Settings _settings;
@@ -82,6 +129,11 @@ Widget _host(
       settingsProvider.overrideWith((ref) => SettingsNotifier(repository)),
       connectionStatusProvider.overrideWith((ref) => Future.value(true)),
       workspaceCatalogProvider.overrideWith((ref) async => workspaces),
+      // Offline by default: the About row stays hidden unless a test serves
+      // /api/status, so no case depends on a reachable daemon.
+      compozyApiClientProvider.overrideWithValue(
+        _statusClient(_StatusAdapter(statusCode: 503)),
+      ),
       ...overrides,
     ],
     child: const _LocalizedSettingsHost(),
@@ -364,8 +416,67 @@ void main() {
           find.byKey(const Key('settings_about_daemon_version')),
           findsNothing,
         );
+        // No fabricated placeholder stands in for the missing version.
+        expect(find.text('vunknown'), findsNothing);
+        expect(find.text('Daemon version'), findsNothing);
       },
     );
+
+    testWidgets('renders the daemon version reported by GET /api/status', (
+      tester,
+    ) async {
+      _usePhoneViewport(tester);
+      final repository = _InMemorySettingsRepository();
+
+      await tester.pumpWidget(
+        _host(
+          repository,
+          overrides: [
+            compozyApiClientProvider.overrideWithValue(
+              _statusClient(_StatusAdapter()),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openCategory(tester, 'about');
+
+      expect(
+        find.byKey(const Key('settings_about_daemon_version')),
+        findsOneWidget,
+      );
+      expect(find.text('Daemon version'), findsOneWidget);
+      expect(find.text('v0.8.0'), findsOneWidget);
+    });
+
+    testWidgets('hides the daemon row when /api/status fails', (tester) async {
+      _usePhoneViewport(tester);
+      final repository = _InMemorySettingsRepository();
+
+      await tester.pumpWidget(
+        _host(
+          repository,
+          overrides: [
+            compozyApiClientProvider.overrideWithValue(
+              _statusClient(
+                _StatusAdapter(
+                  statusCode: 500,
+                  body: jsonEncode({'error': 'boom'}),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openCategory(tester, 'about');
+
+      expect(
+        find.byKey(const Key('settings_about_daemon_version')),
+        findsNothing,
+      );
+      expect(find.text('Daemon version'), findsNothing);
+    });
 
     testWidgets('renders the daemon version only when one is supplied', (
       tester,

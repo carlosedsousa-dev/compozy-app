@@ -918,7 +918,45 @@ void main() {
       );
     });
 
-    test('answerClarification rejects ambiguous or empty answers without a network call', () async {
+    test('answerClarification posts choice_index and text together when both are present', () async {
+      final mockAdapter = _MockHttpClientAdapter(
+        statusCode: 200,
+        responseBody: jsonEncode({'status': 'accepted'}),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
+      dio.httpClientAdapter = mockAdapter;
+
+      final repository = SessionRepositoryImpl(
+        remoteDataSource: SessionRemoteDataSourceImpl(
+          apiClient: CompozyApiClient(dio: dio),
+        ),
+      );
+
+      await repository.answerClarification(
+        'sess_1',
+        'req-13',
+        choiceIndex: 0,
+        text: '  and the edge case  ',
+        workspaceId: 'ws_main',
+      );
+
+      expect(
+        mockAdapter.lastRequestOptions?.path,
+        equals(
+          '/api/workspaces/ws_main/sessions/sess_1/clarifications/req-13/answer',
+        ),
+      );
+      expect(mockAdapter.lastRequestOptions?.method, equals('POST'));
+      expect(
+        mockAdapter.lastRequestBody,
+        equals(<String, dynamic>{
+          'choice_index': 0,
+          'text': 'and the edge case',
+        }),
+      );
+    });
+
+    test('answerClarification rejects empty answers without a network call', () async {
       final mockAdapter = _MockHttpClientAdapter(statusCode: 200);
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost:2123'));
       dio.httpClientAdapter = mockAdapter;
@@ -933,16 +971,6 @@ void main() {
         () => repository.answerClarification(
           'sess_1',
           'req-11',
-          workspaceId: 'ws_main',
-        ),
-        throwsA(isA<ArgumentError>()),
-      );
-      await expectLater(
-        () => repository.answerClarification(
-          'sess_1',
-          'req-11',
-          choiceIndex: 0,
-          text: 'both',
           workspaceId: 'ws_main',
         ),
         throwsA(isA<ArgumentError>()),

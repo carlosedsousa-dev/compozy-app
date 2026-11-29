@@ -148,6 +148,139 @@ void main() {
       expect(submittedChoice, isNull);
     });
 
+    testWidgets('other answer reveals the field and submits free text beside choices', (
+      tester,
+    ) async {
+      int? submittedChoice;
+      String? submittedText;
+      await pumpCard(
+        tester,
+        buildClarification(),
+        onSubmit: ({int? choiceIndex, String? text}) {
+          submittedChoice = choiceIndex;
+          submittedText = text;
+        },
+      );
+      await tester.pumpAndSettle();
+
+      // Compact by default: the choices stand alone.
+      expect(
+        find.byKey(const Key('clarification_text_field_req-1')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('clarification_other_toggle_req-1')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('clarification_other_toggle_req-1')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('clarification_text_field_req-1')),
+        findsOneWidget,
+      );
+      // The choices stay reachable while the free-text field is open.
+      expect(find.text('staging'), findsOneWidget);
+      expect(find.text('Hide answer field'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('clarification_text_field_req-1')),
+        '  A dedicated cluster  ',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('clarification_submit_req-1')));
+      await tester.pump();
+
+      expect(submittedText, equals('A dedicated cluster'));
+      expect(submittedChoice, isNull);
+    });
+
+    testWidgets('collapsing other answer keeps the typed draft out of the submission', (
+      tester,
+    ) async {
+      var submissions = 0;
+      await pumpCard(
+        tester,
+        buildClarification(),
+        onSubmit: ({int? choiceIndex, String? text}) => submissions++,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('clarification_other_toggle_req-1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('clarification_text_field_req-1')),
+        'Draft only',
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('clarification_other_toggle_req-1')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('clarification_text_field_req-1')),
+        findsNothing,
+      );
+      // A hidden draft alone cannot be submitted.
+      final submit = tester.widget<InkWell>(
+        find.byKey(const Key('clarification_submit_req-1')),
+      );
+      expect(submit.onTap, isNull);
+      expect(submissions, equals(0));
+    });
+
+    testWidgets('sends the choice and the other answer together when both are present', (
+      tester,
+    ) async {
+      int? submittedChoice;
+      String? submittedText;
+      await pumpCard(
+        tester,
+        buildClarification(),
+        onSubmit: ({int? choiceIndex, String? text}) {
+          submittedChoice = choiceIndex;
+          submittedText = text;
+        },
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('clarification_choice_req-1_0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('clarification_other_toggle_req-1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('clarification_text_field_req-1')),
+        'But not us-east-1',
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('clarification_submit_req-1')));
+      await tester.pump();
+
+      expect(submittedChoice, equals(0));
+      expect(submittedText, equals('But not us-east-1'));
+    });
+
+    testWidgets('expired questions keep the other answer affordance disabled', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        buildClarification(deadline: now.subtract(const Duration(minutes: 1))),
+      );
+      await tester.pumpAndSettle();
+
+      final toggle = tester.widget<InkWell>(
+        find.byKey(const Key('clarification_other_toggle_req-1')),
+      );
+      expect(toggle.onTap, isNull);
+      expect(
+        find.byKey(const Key('clarification_text_field_req-1')),
+        findsNothing,
+      );
+    });
+
     testWidgets('expired questions are labelled and cannot submit', (tester) async {
       var submissions = 0;
       await pumpCard(

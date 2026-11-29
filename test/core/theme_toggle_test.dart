@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:compozy_app/core/i18n/app_strings.dart';
 import 'package:compozy_app/core/presentation/app_shell.dart';
 import 'package:compozy_app/core/presentation/workspace_catalog.dart';
 import 'package:compozy_app/core/settings/settings.dart';
@@ -192,12 +193,60 @@ void main() {
 
       final shellToggleFinder = find.byKey(const Key('app_shell_theme_toggle'));
       expect(shellToggleFinder, findsOneWidget);
+      // The shell speaks the localized copy, not the English defaults.
+      expect(find.byTooltip('Switch to Light Mode'), findsOneWidget);
 
       // Tap shell toggle
       await tester.tap(shellToggleFinder);
       await tester.pumpAndSettle();
 
       expect(repo.cachedSettings!.themeMode, equals(ThemeMode.light));
+      expect(find.byTooltip('Switch to Dark Mode'), findsOneWidget);
+    });
+
+    testWidgets('shell theme toggle tooltips localize to pt-BR', (tester) async {
+      final repo = _InMemorySettingsRepo(
+        const Settings(themeMode: ThemeMode.dark, languageCode: 'pt'),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionsProvider.overrideWith((ref) => Future.value(const [])),
+            loopsProvider.overrideWith((ref) => Future.value(const [])),
+            settingsRepositoryProvider.overrideWithValue(repo),
+            settingsProvider.overrideWith((ref) => SettingsNotifier(repo)),
+            connectionStatusProvider.overrideWith((ref) => Future.value(true)),
+            connectionReportProvider.overrideWith(
+              (ref) async => const ConnectionReport.online(),
+            ),
+            workspaceCatalogProvider.overrideWith(
+              (ref) async => const [
+                WorkspaceSummary(id: 'ws_design', name: 'Design Workspace'),
+              ],
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('pt', 'BR'),
+            supportedLocales: supportedAppLocales,
+            localizationsDelegates: const [
+              ...GlobalMaterialLocalizations.delegates,
+              AppStrings.delegate,
+            ],
+            home: const AppNavigationShell(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Mudar para o modo claro'), findsOneWidget);
+      expect(find.byTooltip('Switch to Light Mode'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('app_shell_theme_toggle')));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Mudar para o modo escuro'), findsOneWidget);
+      expect(find.byTooltip('Switch to Dark Mode'), findsNothing);
     });
 
     testWidgets('CompozyApp reactively switches ThemeData when themeMode changes', (tester) async {

@@ -66,8 +66,8 @@ abstract class SessionRemoteDataSource {
 
   /// Answers one pending clarification.
   ///
-  /// Exactly one of [choiceIndex] and [text] must be supplied. Always
-  /// workspace-scoped; never posts to a global session path.
+  /// [choiceIndex], [text], or both must be supplied. Always workspace-scoped;
+  /// never posts to a global session path.
   Future<void> answerClarification(
     String sessionId,
     String requestId, {
@@ -263,9 +263,9 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
   }) async {
     final trimmedText = text?.trim();
     final hasText = trimmedText != null && trimmedText.isNotEmpty;
-    if ((choiceIndex == null) == !hasText) {
+    if (choiceIndex == null && !hasText) {
       throw ArgumentError(
-        'Provide exactly one of choiceIndex or a non-empty text answer',
+        'Provide a choiceIndex or a non-empty text answer',
       );
     }
     if (requestId.trim().isEmpty) {
@@ -277,9 +277,11 @@ class SessionRemoteDataSourceImpl implements SessionRemoteDataSource {
 
     await apiClient.post(
       '${_clarificationsPath(wsId, sessionId)}/$encodedRequestId/answer',
-      data: choiceIndex != null
-          ? {'choice_index': choiceIndex}
-          : {'text': trimmedText},
+      // The daemon accepts both fields: a chosen option plus a free-text note.
+      data: <String, dynamic>{
+        'choice_index': ?choiceIndex,
+        if (hasText) 'text': trimmedText,
+      },
     );
   }
 

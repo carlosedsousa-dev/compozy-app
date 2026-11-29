@@ -4,19 +4,30 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/settings_repository.dart';
 import 'compozy_theme.dart';
 
-/// Localized labels for the three theme mode options.
+/// Localized labels for the three theme mode options plus the compact
+/// toggle's destination tooltips.
 ///
-/// Defaults to the English strings so existing call sites keep rendering the
-/// same text.
+/// Defaults to the English option names so existing call sites keep rendering
+/// the same segmented text. The compact tooltips have no built-in copy: they
+/// come from the string table at the call site and fall back to the
+/// destination mode's name.
 class ThemeModeLabels {
   final String dark;
   final String light;
   final String system;
 
+  /// Tooltip/semantics for the compact toggle when the destination is dark.
+  final String? switchToDark;
+
+  /// Tooltip/semantics for the compact toggle when the destination is light.
+  final String? switchToLight;
+
   const ThemeModeLabels({
     this.dark = 'Dark',
     this.light = 'Light',
     this.system = 'System',
+    this.switchToDark,
+    this.switchToLight,
   });
 
   static const ThemeModeLabels english = ThemeModeLabels();
@@ -74,8 +85,11 @@ class ThemeModeToggle extends ConsumerWidget {
   ) {
     final isCurrentlyLight = currentMode == ThemeMode.light ||
         (currentMode == ThemeMode.system && !isDark);
-    final destinationTooltip =
-        isCurrentlyLight ? 'Switch to Dark Mode' : 'Switch to Light Mode';
+    // Localized destination copy comes from the string table at the call site;
+    // the mode name is only a fallback for a toggle built without it.
+    final destinationTooltip = isCurrentlyLight
+        ? (labels.switchToDark ?? labels.dark)
+        : (labels.switchToLight ?? labels.light);
 
     return Semantics(
       label: destinationTooltip,

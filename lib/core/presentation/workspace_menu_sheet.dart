@@ -134,7 +134,13 @@ class WorkspaceMenuSheet extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const ThemeModeToggle.segmented(),
+                      ThemeModeToggle.segmented(
+                        labels: ThemeModeLabels(
+                          dark: strings.themeDark,
+                          light: strings.themeLight,
+                          system: strings.themeSystem,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),

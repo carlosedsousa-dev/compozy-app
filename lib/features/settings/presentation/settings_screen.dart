@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_info.dart';
 import '../../../core/i18n/app_strings.dart';
+import '../../../core/network/daemon_status.dart';
 import '../../../core/presentation/compozy_feedback.dart';
 import '../../../core/settings/settings_repository.dart';
 import '../../../core/theme/compozy_theme.dart';
@@ -14,8 +15,8 @@ import 'onboarding_settings_page.dart';
 
 /// Settings index: one row per category; each row opens a subpage.
 ///
-/// The index only reads persisted state — it never invents a workspace,
-/// daemon version, or other value it cannot observe.
+/// The Settings index only reads persisted state or the daemon itself — it
+/// never invents a workspace, daemon version, or other value it cannot observe.
 class SettingsScreen extends ConsumerWidget {
   final bool? isAndroid;
 
@@ -32,6 +33,9 @@ class SettingsScreen extends ConsumerWidget {
     final palette = context.palette;
     final strings = context.strings;
     final settings = ref.watch(settingsProvider);
+    // Observed, never invented: the row stays hidden while the daemon version
+    // is unknown (still loading, unreachable or absent from the payload).
+    final daemonVersion = ref.watch(daemonVersionProvider).valueOrNull;
 
     final categories = <_SettingsCategoryData>[
       _SettingsCategoryData(
@@ -74,7 +78,10 @@ class SettingsScreen extends ConsumerWidget {
         detail: strings.settingsCategoryAboutDetail,
         value: 'v$kAppVersion',
         valueIsMonospace: true,
-        onTap: () => _openCategory(context, const AboutSettingsPage()),
+        onTap: () => _openCategory(
+          context,
+          AboutSettingsPage(daemonVersion: daemonVersion),
+        ),
       ),
     ];
 

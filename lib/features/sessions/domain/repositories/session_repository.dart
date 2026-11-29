@@ -43,9 +43,9 @@ abstract class SessionRepository {
 
   /// Answers one pending clarification.
   ///
-  /// Pass exactly one of [choiceIndex] (a zero-based index into the
-  /// clarification's `choices`) or [text] (free-form answer); anything else
-  /// throws [ArgumentError].
+  /// Pass [choiceIndex] (a zero-based index into the clarification's
+  /// `choices`), [text] (free-form answer), or both; neither throws
+  /// [ArgumentError].
   Future<void> answerClarification(
     String sessionId,
     String requestId, {

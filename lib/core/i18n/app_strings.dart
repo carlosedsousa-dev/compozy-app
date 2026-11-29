@@ -293,6 +293,8 @@ enum AppStringKey {
   themeDark,
   themeLight,
   themeSystem,
+  themeSwitchToDark,
+  themeSwitchToLight,
   settingsAboutSubtitle,
   settingsAboutVersion,
   settingsAboutLicense,
@@ -384,6 +386,8 @@ enum AppStringKey {
   clarificationExpiredLabel,
   clarificationExpiredBody,
   clarificationAnswerHint,
+  clarificationOtherAnswer,
+  clarificationOtherAnswerHide,
   clarificationSubmit,
   clarificationSubmitting,
   clarificationSubmitSemantics,
@@ -1503,6 +1507,12 @@ abstract class AppStrings {
   /// themeSystem
   String get themeSystem => resolve(AppStringKey.themeSystem);
 
+  /// themeSwitchToDark
+  String get themeSwitchToDark => resolve(AppStringKey.themeSwitchToDark);
+
+  /// themeSwitchToLight
+  String get themeSwitchToLight => resolve(AppStringKey.themeSwitchToLight);
+
   /// settingsAboutSubtitle
   String get settingsAboutSubtitle =>
       resolve(AppStringKey.settingsAboutSubtitle);
@@ -1860,6 +1870,14 @@ abstract class AppStrings {
   /// clarificationAnswerHint
   String get clarificationAnswerHint =>
       resolve(AppStringKey.clarificationAnswerHint);
+
+  /// clarificationOtherAnswer
+  String get clarificationOtherAnswer =>
+      resolve(AppStringKey.clarificationOtherAnswer);
+
+  /// clarificationOtherAnswerHide
+  String get clarificationOtherAnswerHide =>
+      resolve(AppStringKey.clarificationOtherAnswerHide);
 
   /// clarificationSubmit
   String get clarificationSubmit => resolve(AppStringKey.clarificationSubmit);
@@ -2423,6 +2441,8 @@ class AppStringsEn extends AppStrings {
     AppStringKey.themeDark => 'Dark',
     AppStringKey.themeLight => 'Light',
     AppStringKey.themeSystem => 'System',
+    AppStringKey.themeSwitchToDark => 'Switch to Dark Mode',
+    AppStringKey.themeSwitchToLight => 'Switch to Light Mode',
     AppStringKey.settingsAboutSubtitle =>
       'Version, license and repository of this client.',
     AppStringKey.settingsAboutVersion => 'Version',
@@ -2533,6 +2553,8 @@ class AppStringsEn extends AppStrings {
     AppStringKey.clarificationExpiredBody =>
       'The deadline passed. This question can no longer be answered.',
     AppStringKey.clarificationAnswerHint => 'Type your answer...',
+    AppStringKey.clarificationOtherAnswer => 'Other answer',
+    AppStringKey.clarificationOtherAnswerHide => 'Hide answer field',
     AppStringKey.clarificationSubmit => 'Send answer',
     AppStringKey.clarificationSubmitting => 'Sending...',
     AppStringKey.clarificationSubmitSemantics => 'Send answer to {agent}',
@@ -2970,6 +2992,8 @@ class AppStringsPtBr extends AppStrings {
     AppStringKey.themeDark => 'Escuro',
     AppStringKey.themeLight => 'Claro',
     AppStringKey.themeSystem => 'Sistema',
+    AppStringKey.themeSwitchToDark => 'Mudar para o modo escuro',
+    AppStringKey.themeSwitchToLight => 'Mudar para o modo claro',
     AppStringKey.settingsAboutSubtitle =>
       'Versão, licença e repositório deste cliente.',
     AppStringKey.settingsAboutVersion => 'Versão',
@@ -3083,6 +3107,8 @@ class AppStringsPtBr extends AppStrings {
     AppStringKey.clarificationExpiredBody =>
       'O prazo passou. Esta pergunta não pode mais ser respondida.',
     AppStringKey.clarificationAnswerHint => 'Digite sua resposta...',
+    AppStringKey.clarificationOtherAnswer => 'Outra resposta',
+    AppStringKey.clarificationOtherAnswerHide => 'Ocultar campo de resposta',
     AppStringKey.clarificationSubmit => 'Enviar resposta',
     AppStringKey.clarificationSubmitting => 'Enviando...',
     AppStringKey.clarificationSubmitSemantics =>

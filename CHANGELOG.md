@@ -26,6 +26,12 @@ All notable changes to this project will be documented in this file following [K
 
 - Bumped the app version to 0.2.0.
 
+### Fixed
+
+- About now shows the daemon version reported by `GET /api/status`; the row stays hidden when the daemon is unreachable instead of showing a fabricated value.
+- The compact theme toggle in the shell header localizes its "Switch to Dark Mode" / "Switch to Light Mode" tooltip in English and Brazilian Portuguese.
+- A question with fixed choices can now be answered with free text: an "Other answer" affordance reveals the field beside the options, and the choice plus the typed answer are sent together when both are present.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added

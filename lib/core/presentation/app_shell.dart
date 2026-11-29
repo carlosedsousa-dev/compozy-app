@@ -291,7 +291,16 @@ class _AppNavigationShellState extends ConsumerState<AppNavigationShell>
             ),
           ),
           actions: [
-            const ThemeModeToggle(key: Key('app_shell_theme_toggle')),
+            ThemeModeToggle(
+              key: const Key('app_shell_theme_toggle'),
+              labels: ThemeModeLabels(
+                dark: strings.themeDark,
+                light: strings.themeLight,
+                system: strings.themeSystem,
+                switchToDark: strings.themeSwitchToDark,
+                switchToLight: strings.themeSwitchToLight,
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Center(
