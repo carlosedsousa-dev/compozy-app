@@ -89,7 +89,7 @@ class _FakeHealthChecker extends HealthChecker {
   final bool healthy;
 
   _FakeHealthChecker({required this.healthy})
-    : super(baseUrl: 'http://localhost:2123');
+    : super(baseUrl: 'http://192.168.0.10:2123');
 
   @override
   Future<bool> checkHealth() async => healthy;
@@ -181,7 +181,7 @@ void main() {
         'daemon',
         'appearance',
         'language',
-        'onboarding',
+        'guide',
         'about',
       ]) {
         expect(find.byKey(Key('settings_category_$id')), findsOneWidget);
@@ -190,7 +190,7 @@ void main() {
       expect(find.text('Daemon'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
       expect(find.text('Language'), findsOneWidget);
-      expect(find.text('Onboarding'), findsOneWidget);
+      expect(find.text('How to connect'), findsOneWidget);
       expect(find.text('About'), findsOneWidget);
 
       // One-line descriptions.
@@ -200,6 +200,10 @@ void main() {
       );
       expect(find.text('Theme used across the app.'), findsOneWidget);
       expect(find.text('Language used by the interface.'), findsOneWidget);
+      expect(
+        find.text('The three steps to connect this app to CompozyOS.'),
+        findsOneWidget,
+      );
       expect(find.text('Version, license and repository.'), findsOneWidget);
 
       // Cheap, truthful values only.
@@ -252,12 +256,16 @@ void main() {
       expect(find.byKey(const Key('language_option_pt')), findsOneWidget);
       await _backToIndex(tester);
 
-      await _openCategory(tester, 'onboarding');
+      // "How to connect" replays the first-run guide, then closes back here.
+      await _openCategory(tester, 'guide');
+      expect(find.byKey(const Key('onboarding_guide')), findsOneWidget);
       expect(
-        find.byKey(const Key('settings_replay_onboarding_button')),
-        findsOneWidget,
+        find.text('The three steps to connect this app to CompozyOS.'),
+        findsNothing,
       );
-      await _backToIndex(tester);
+      await tester.tap(find.byKey(const Key('onboarding_close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings_screen')), findsOneWidget);
 
       await _openCategory(tester, 'about');
       expect(find.byKey(const Key('settings_about_app_name')), findsOneWidget);
@@ -313,7 +321,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Base URL is required'), findsOneWidget);
 
-      await tester.enterText(baseUrlField, 'http://localhost:2123');
+      await tester.enterText(baseUrlField, 'http://192.168.0.10:2123');
       await tester.pumpAndSettle();
 
       // Connection test keeps its success feedback.
@@ -341,7 +349,7 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm_reset_defaults_button')));
       await tester.pumpAndSettle();
 
-      expect(notifier.state.baseUrl, 'http://localhost:2123');
+      expect(notifier.state.baseUrl, defaultCompozyBaseUrl());
       expect(notifier.state.apiToken, isNull);
       expect(notifier.state.activeWorkspaceId, isNull);
       expect(notifier.state.themeMode, ThemeMode.light);
@@ -569,7 +577,7 @@ void main() {
       expect(find.text('Configurações'), findsOneWidget);
       expect(
         find.text(
-          'Daemon, aparência, idioma, introdução e informações do app.',
+          'Daemon, aparência, idioma, guia de conexão e informações do app.',
         ),
         findsOneWidget,
       );
@@ -618,11 +626,14 @@ void main() {
       expect(find.text('English'), findsNothing);
       await _backToIndex(tester);
 
-      // Onboarding
-      await _openCategory(tester, 'onboarding');
-      expect(find.text('Rever introdução'), findsOneWidget);
-      expect(find.text('Replay onboarding'), findsNothing);
-      await _backToIndex(tester);
+      // How to connect
+      expect(find.text('Como conectar'), findsOneWidget);
+      await _openCategory(tester, 'guide');
+      expect(find.text('Como conectar'), findsNothing);
+      expect(find.text('Conectar ao CompozyOS'), findsOneWidget);
+      expect(find.text('How to connect'), findsNothing);
+      await tester.tap(find.byKey(const Key('onboarding_close')));
+      await tester.pumpAndSettle();
 
       // About
       await _openCategory(tester, 'about');

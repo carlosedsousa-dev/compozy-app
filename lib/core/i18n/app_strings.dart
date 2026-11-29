@@ -162,13 +162,12 @@ enum AppStringKey {
   setupValidateInvalidUrl,
   setupValidateScheme,
   setupValidateHost,
-  setupAndroidHint,
+  setupAddressHint,
   setupTesting,
   setupConnected,
   setupConnectionFailed,
   setupContinue,
   setupTestConnection,
-  setupContinueOffline,
   setupUnexpectedResponse,
   setupTimeout,
   setupRefused,
@@ -218,30 +217,23 @@ enum AppStringKey {
   languageSystemDetail,
   languageEnglish,
   languagePortuguese,
-  settingsOnboardingTitle,
-  settingsOnboardingDescription,
-  settingsReplayOnboarding,
-  onboardingSkip,
-  onboardingNext,
-  onboardingConnect,
+  settingsHowToConnectTitle,
+  settingsHowToConnectDetail,
+  onboardingWelcomeTitle,
+  onboardingWelcomeBody,
+  onboardingStart,
+  onboardingGuideTitle,
+  onboardingGuideBody,
+  onboardingGuideStep1Title,
+  onboardingGuideStep1Body,
+  onboardingGuideStep2Title,
+  onboardingGuideStep2Body,
+  onboardingGuideStep3Title,
+  onboardingGuideStep3Body,
+  onboardingGuideBack,
+  onboardingContinue,
   onboardingClose,
   onboardingDone,
-  onboardingPage1Title,
-  onboardingPage1Body,
-  onboardingPage1Point1,
-  onboardingPage1Point2,
-  onboardingPage1Point3,
-  onboardingPage2Title,
-  onboardingPage2Body,
-  onboardingSessionsBody,
-  onboardingAgentsBody,
-  onboardingLoopsBody,
-  onboardingAutomationsBody,
-  onboardingPage3Title,
-  onboardingPage3Body,
-  onboardingPage3Note,
-  onboardingPageSemantics,
-  onboardingSkipSemantics,
   settingsBack,
   settingsIndexSubtitle,
   settingsOpenCategory,
@@ -259,7 +251,6 @@ enum AppStringKey {
   settingsBaseUrlInvalid,
   settingsBaseUrlScheme,
   settingsBaseUrlHost,
-  settingsEffectiveUrl,
   settingsTesting,
   settingsTestingConnectivity,
   settingsConnectionReachable,
@@ -1046,8 +1037,8 @@ abstract class AppStrings {
   /// setupValidateHost
   String get setupValidateHost => resolve(AppStringKey.setupValidateHost);
 
-  /// setupAndroidHint
-  String get setupAndroidHint => resolve(AppStringKey.setupAndroidHint);
+  /// setupAddressHint
+  String get setupAddressHint => resolve(AppStringKey.setupAddressHint);
 
   /// setupTesting
   String get setupTesting => resolve(AppStringKey.setupTesting);
@@ -1064,9 +1055,6 @@ abstract class AppStrings {
 
   /// setupTestConnection
   String get setupTestConnection => resolve(AppStringKey.setupTestConnection);
-
-  /// setupContinueOffline
-  String get setupContinueOffline => resolve(AppStringKey.setupContinueOffline);
 
   /// setupUnexpectedResponse
   String setupUnexpectedResponse(String status) =>
@@ -1237,89 +1225,66 @@ abstract class AppStrings {
   /// languagePortuguese
   String get languagePortuguese => resolve(AppStringKey.languagePortuguese);
 
-  /// settingsOnboardingTitle
-  String get settingsOnboardingTitle =>
-      resolve(AppStringKey.settingsOnboardingTitle);
+  /// settingsHowToConnectTitle
+  String get settingsHowToConnectTitle =>
+      resolve(AppStringKey.settingsHowToConnectTitle);
 
-  /// settingsOnboardingDescription
-  String get settingsOnboardingDescription =>
-      resolve(AppStringKey.settingsOnboardingDescription);
+  /// settingsHowToConnectDetail
+  String get settingsHowToConnectDetail =>
+      resolve(AppStringKey.settingsHowToConnectDetail);
 
-  /// settingsReplayOnboarding
-  String get settingsReplayOnboarding =>
-      resolve(AppStringKey.settingsReplayOnboarding);
+  /// onboardingWelcomeTitle
+  String get onboardingWelcomeTitle =>
+      resolve(AppStringKey.onboardingWelcomeTitle);
 
-  /// onboardingSkip
-  String get onboardingSkip => resolve(AppStringKey.onboardingSkip);
+  /// onboardingWelcomeBody
+  String get onboardingWelcomeBody =>
+      resolve(AppStringKey.onboardingWelcomeBody);
 
-  /// onboardingNext
-  String get onboardingNext => resolve(AppStringKey.onboardingNext);
+  /// onboardingStart
+  String get onboardingStart => resolve(AppStringKey.onboardingStart);
 
-  /// onboardingConnect
-  String get onboardingConnect => resolve(AppStringKey.onboardingConnect);
+  /// onboardingGuideTitle
+  String get onboardingGuideTitle => resolve(AppStringKey.onboardingGuideTitle);
+
+  /// onboardingGuideBody
+  String get onboardingGuideBody => resolve(AppStringKey.onboardingGuideBody);
+
+  /// onboardingGuideStep1Title
+  String get onboardingGuideStep1Title =>
+      resolve(AppStringKey.onboardingGuideStep1Title);
+
+  /// onboardingGuideStep1Body
+  String get onboardingGuideStep1Body =>
+      resolve(AppStringKey.onboardingGuideStep1Body);
+
+  /// onboardingGuideStep2Title
+  String get onboardingGuideStep2Title =>
+      resolve(AppStringKey.onboardingGuideStep2Title);
+
+  /// onboardingGuideStep2Body
+  String get onboardingGuideStep2Body =>
+      resolve(AppStringKey.onboardingGuideStep2Body);
+
+  /// onboardingGuideStep3Title
+  String get onboardingGuideStep3Title =>
+      resolve(AppStringKey.onboardingGuideStep3Title);
+
+  /// onboardingGuideStep3Body
+  String get onboardingGuideStep3Body =>
+      resolve(AppStringKey.onboardingGuideStep3Body);
+
+  /// onboardingGuideBack
+  String get onboardingGuideBack => resolve(AppStringKey.onboardingGuideBack);
+
+  /// onboardingContinue
+  String get onboardingContinue => resolve(AppStringKey.onboardingContinue);
 
   /// onboardingClose
   String get onboardingClose => resolve(AppStringKey.onboardingClose);
 
   /// onboardingDone
   String get onboardingDone => resolve(AppStringKey.onboardingDone);
-
-  /// onboardingPage1Title
-  String get onboardingPage1Title => resolve(AppStringKey.onboardingPage1Title);
-
-  /// onboardingPage1Body
-  String get onboardingPage1Body => resolve(AppStringKey.onboardingPage1Body);
-
-  /// onboardingPage1Point1
-  String get onboardingPage1Point1 =>
-      resolve(AppStringKey.onboardingPage1Point1);
-
-  /// onboardingPage1Point2
-  String get onboardingPage1Point2 =>
-      resolve(AppStringKey.onboardingPage1Point2);
-
-  /// onboardingPage1Point3
-  String get onboardingPage1Point3 =>
-      resolve(AppStringKey.onboardingPage1Point3);
-
-  /// onboardingPage2Title
-  String get onboardingPage2Title => resolve(AppStringKey.onboardingPage2Title);
-
-  /// onboardingPage2Body
-  String get onboardingPage2Body => resolve(AppStringKey.onboardingPage2Body);
-
-  /// onboardingSessionsBody
-  String get onboardingSessionsBody =>
-      resolve(AppStringKey.onboardingSessionsBody);
-
-  /// onboardingAgentsBody
-  String get onboardingAgentsBody => resolve(AppStringKey.onboardingAgentsBody);
-
-  /// onboardingLoopsBody
-  String get onboardingLoopsBody => resolve(AppStringKey.onboardingLoopsBody);
-
-  /// onboardingAutomationsBody
-  String get onboardingAutomationsBody =>
-      resolve(AppStringKey.onboardingAutomationsBody);
-
-  /// onboardingPage3Title
-  String get onboardingPage3Title => resolve(AppStringKey.onboardingPage3Title);
-
-  /// onboardingPage3Body
-  String get onboardingPage3Body => resolve(AppStringKey.onboardingPage3Body);
-
-  /// onboardingPage3Note
-  String get onboardingPage3Note => resolve(AppStringKey.onboardingPage3Note);
-
-  /// onboardingPageSemantics
-  String onboardingPageSemantics(int page, int total) => _fill(
-    resolve(AppStringKey.onboardingPageSemantics),
-    {'page': '$page', 'total': '$total'},
-  );
-
-  /// onboardingSkipSemantics
-  String get onboardingSkipSemantics =>
-      resolve(AppStringKey.onboardingSkipSemantics);
 
   /// settingsBack
   String get settingsBack => resolve(AppStringKey.settingsBack);
@@ -1384,9 +1349,6 @@ abstract class AppStrings {
 
   /// settingsBaseUrlHost
   String get settingsBaseUrlHost => resolve(AppStringKey.settingsBaseUrlHost);
-
-  /// settingsEffectiveUrl
-  String get settingsEffectiveUrl => resolve(AppStringKey.settingsEffectiveUrl);
 
   /// settingsTesting
   String get settingsTesting => resolve(AppStringKey.settingsTesting);
@@ -2276,21 +2238,20 @@ class AppStringsEn extends AppStrings {
       'Daemon disconnected (offline). Opens connection details.',
     AppStringKey.connectionDetailsTooltip => 'Connection details',
     AppStringKey.setupTitle => 'Connect to the daemon',
-    AppStringKey.setupSubtitle => 'The app talks to a local CompozyOS daemon to orchestrate agents and sessions.',
+    AppStringKey.setupSubtitle => 'The app talks to the CompozyOS daemon you run to orchestrate agents and sessions.',
     AppStringKey.setupDaemonAddress => 'Daemon address',
     AppStringKey.setupClearAddress => 'Clear daemon address',
     AppStringKey.setupValidateEmpty => 'Enter the daemon address',
     AppStringKey.setupValidateInvalidUrl =>
-      'Invalid URL. Expected format: http://host:port',
+      'Enter the full address, including http:// or https://',
     AppStringKey.setupValidateScheme => 'Scheme must be http or https',
     AppStringKey.setupValidateHost => 'Host cannot be empty',
-    AppStringKey.setupAndroidHint => 'On Android, localhost refers to the device itself. Use 10.0.2.2 on emulators; on physical devices on the local network, use your machine\'s IP.',
+    AppStringKey.setupAddressHint => 'Address shown in CompozyOS',
     AppStringKey.setupTesting => 'Testing connection...',
     AppStringKey.setupConnected => 'Connected',
     AppStringKey.setupConnectionFailed => 'Connection failed',
     AppStringKey.setupContinue => 'Continue',
     AppStringKey.setupTestConnection => 'Test connection',
-    AppStringKey.setupContinueOffline => 'Continue offline',
     AppStringKey.setupUnexpectedResponse =>
       'Unexpected response from daemon (HTTP {status})',
     AppStringKey.setupTimeout => 'Timed out connecting to daemon ({url})',
@@ -2347,38 +2308,32 @@ class AppStringsEn extends AppStrings {
     AppStringKey.languageSystemDetail => 'Follow the device language',
     AppStringKey.languageEnglish => 'English',
     AppStringKey.languagePortuguese => 'Português (Brasil)',
-    AppStringKey.settingsOnboardingTitle => 'Onboarding',
-    AppStringKey.settingsOnboardingDescription =>
-      'Show the three intro pages again.',
-    AppStringKey.settingsReplayOnboarding => 'Replay onboarding',
-    AppStringKey.onboardingSkip => 'Skip',
-    AppStringKey.onboardingNext => 'Next',
-    AppStringKey.onboardingConnect => 'Connect',
+    AppStringKey.settingsHowToConnectTitle => 'How to connect',
+    AppStringKey.settingsHowToConnectDetail =>
+      'The three steps to connect this app to CompozyOS.',
+    AppStringKey.onboardingWelcomeTitle => 'Welcome to CompozyOS',
+    AppStringKey.onboardingWelcomeBody =>
+      'This app drives the CompozyOS daemon: sessions, agents, Loops and Automations, all from your own machine.',
+    AppStringKey.onboardingStart => 'Start',
+    AppStringKey.onboardingGuideTitle => 'Connect to CompozyOS',
+    AppStringKey.onboardingGuideBody =>
+      'The app needs the address of a running CompozyOS daemon. The whole flow is three steps.',
+    AppStringKey.onboardingGuideStep1Title => 'Open CompozyOS',
+    AppStringKey.onboardingGuideStep1Body =>
+      'Start CompozyOS on the machine where the daemon runs.',
+    AppStringKey.onboardingGuideStep2Title => 'Copy the daemon address',
+    AppStringKey.onboardingGuideStep2Body =>
+      'Copy the daemon address where CompozyOS shows it. If CompozyOS asks for an access token, copy that too.',
+    AppStringKey.onboardingGuideStep3Title => 'Paste it and connect',
+    AppStringKey.onboardingGuideStep3Body =>
+      'Paste the address on the next screen — and the token, when CompozyOS asks for one — then connect.',
+    AppStringKey.onboardingGuideBack => 'Back',
+    AppStringKey.onboardingContinue => 'Continue',
     AppStringKey.onboardingClose => 'Close',
     AppStringKey.onboardingDone => 'Done',
-    AppStringKey.onboardingPage1Title => 'An agent runtime on your machine',
-    AppStringKey.onboardingPage1Body => 'CompozyOS runs a daemon on your computer. Sessions, workspaces and files stay on your machine.',
-    AppStringKey.onboardingPage1Point1 => 'The daemon listens locally',
-    AppStringKey.onboardingPage1Point2 => 'Your workspace stays on disk',
-    AppStringKey.onboardingPage1Point3 => 'No cloud account required',
-    AppStringKey.onboardingPage2Title => 'What this app does',
-    AppStringKey.onboardingPage2Body =>
-      'This client talks to that daemon and gives you:',
-    AppStringKey.onboardingSessionsBody => 'Watch and steer agent sessions.',
-    AppStringKey.onboardingAgentsBody =>
-      'See which agents are registered and what they are doing.',
-    AppStringKey.onboardingLoopsBody =>
-      'Run repeatable workflows with their own inputs.',
-    AppStringKey.onboardingAutomationsBody =>
-      'Keep scheduled jobs and read their run history.',
-    AppStringKey.onboardingPage3Title => 'Connect to your daemon',
-    AppStringKey.onboardingPage3Body => 'The app needs the daemon address. On this computer it is usually http://localhost:2123.',
-    AppStringKey.onboardingPage3Note => 'localhost is the machine itself. On an Android emulator, use 10.0.2.2 to reach the host machine.',
-    AppStringKey.onboardingPageSemantics => 'Page {page} of {total}',
-    AppStringKey.onboardingSkipSemantics => 'Skip onboarding',
     AppStringKey.settingsBack => 'Back',
     AppStringKey.settingsIndexSubtitle =>
-      'Daemon, appearance, language, onboarding and app information.',
+      'Daemon, appearance, language, connection guide and app information.',
     AppStringKey.settingsOpenCategory => 'Open {title}',
     AppStringKey.settingsCategoryDaemon => 'Daemon',
     AppStringKey.settingsCategoryDaemonDetail =>
@@ -2393,15 +2348,15 @@ class AppStringsEn extends AppStrings {
     AppStringKey.settingsDaemonSubtitle =>
       'Connection, authentication and workspace for the local daemon.',
     AppStringKey.settingsConnectionSection => 'Connection',
-    AppStringKey.settingsBaseUrlHint => 'e.g. http://localhost:2123',
-    AppStringKey.settingsBaseUrlHelp => 'Default is http://localhost:2123 (use 10.0.2.2 on the Android emulator).',
+    AppStringKey.settingsBaseUrlHint => 'Address shown in CompozyOS',
+    AppStringKey.settingsBaseUrlHelp =>
+      'Copy the address from CompozyOS. Keep the scheme and port exactly as shown.',
     AppStringKey.settingsBaseUrlRequired => 'Base URL is required',
     AppStringKey.settingsBaseUrlInvalid =>
-      'Enter a valid URL with scheme (e.g. http://localhost:2123)',
+      'Enter a valid URL with scheme (http:// or https://)',
     AppStringKey.settingsBaseUrlScheme =>
       'The URL scheme must be http:// or https://',
     AppStringKey.settingsBaseUrlHost => 'The URL must include a valid host',
-    AppStringKey.settingsEffectiveUrl => 'Effective URL:',
     AppStringKey.settingsTesting => 'Testing…',
     AppStringKey.settingsTestingConnectivity => 'Testing daemon connectivity…',
     AppStringKey.settingsConnectionReachable =>
@@ -2825,21 +2780,20 @@ class AppStringsPtBr extends AppStrings {
       'Daemon desconectado (offline). Abre os detalhes da conexão.',
     AppStringKey.connectionDetailsTooltip => 'Detalhes da conexão',
     AppStringKey.setupTitle => 'Conecte ao daemon',
-    AppStringKey.setupSubtitle => 'O app conversa com um daemon CompozyOS local para orquestrar agentes e sessões.',
+    AppStringKey.setupSubtitle => 'O app conversa com o daemon CompozyOS que você executa para orquestrar agentes e sessões.',
     AppStringKey.setupDaemonAddress => 'Endereço do daemon',
     AppStringKey.setupClearAddress => 'Limpar endereço do daemon',
     AppStringKey.setupValidateEmpty => 'Informe o endereço do daemon',
     AppStringKey.setupValidateInvalidUrl =>
-      'URL inválida. Formato esperado: http://host:port',
+      'Informe o endereço completo, incluindo http:// ou https://',
     AppStringKey.setupValidateScheme => 'O esquema deve ser http ou https',
     AppStringKey.setupValidateHost => 'O host não pode ficar vazio',
-    AppStringKey.setupAndroidHint => 'No Android, localhost é o próprio aparelho. Em emuladores, use 10.0.2.2; em aparelhos físicos na mesma rede, use o IP da sua máquina.',
+    AppStringKey.setupAddressHint => 'Endereço mostrado no CompozyOS',
     AppStringKey.setupTesting => 'Testando conexão...',
     AppStringKey.setupConnected => 'Conectado',
     AppStringKey.setupConnectionFailed => 'Falha na conexão',
     AppStringKey.setupContinue => 'Continuar',
     AppStringKey.setupTestConnection => 'Testar conexão',
-    AppStringKey.setupContinueOffline => 'Continuar offline',
     AppStringKey.setupUnexpectedResponse =>
       'Resposta inesperada do daemon (HTTP {status})',
     AppStringKey.setupTimeout => 'Tempo esgotado ao conectar ao daemon ({url})',
@@ -2895,39 +2849,32 @@ class AppStringsPtBr extends AppStrings {
     AppStringKey.languageSystemDetail => 'Seguir o idioma do aparelho',
     AppStringKey.languageEnglish => 'Inglês',
     AppStringKey.languagePortuguese => 'Português (Brasil)',
-    AppStringKey.settingsOnboardingTitle => 'Onboarding',
-    AppStringKey.settingsOnboardingDescription =>
-      'Mostrar novamente as três páginas de introdução.',
-    AppStringKey.settingsReplayOnboarding => 'Rever introdução',
-    AppStringKey.onboardingSkip => 'Pular',
-    AppStringKey.onboardingNext => 'Próximo',
-    AppStringKey.onboardingConnect => 'Conectar',
+    AppStringKey.settingsHowToConnectTitle => 'Como conectar',
+    AppStringKey.settingsHowToConnectDetail =>
+      'Os três passos para conectar este app ao CompozyOS.',
+    AppStringKey.onboardingWelcomeTitle => 'Bem-vindo ao CompozyOS',
+    AppStringKey.onboardingWelcomeBody =>
+      'Este app comanda o daemon do CompozyOS: sessões, agentes, Loops e Automações, tudo na sua própria máquina.',
+    AppStringKey.onboardingStart => 'Começar',
+    AppStringKey.onboardingGuideTitle => 'Conectar ao CompozyOS',
+    AppStringKey.onboardingGuideBody =>
+      'O app precisa do endereço de um daemon CompozyOS em execução. O fluxo completo tem três passos.',
+    AppStringKey.onboardingGuideStep1Title => 'Abra o CompozyOS',
+    AppStringKey.onboardingGuideStep1Body =>
+      'Inicie o CompozyOS na máquina onde o daemon roda.',
+    AppStringKey.onboardingGuideStep2Title => 'Copie o endereço do daemon',
+    AppStringKey.onboardingGuideStep2Body =>
+      'Copie o endereço do daemon onde o CompozyOS mostra esse valor. Se o CompozyOS pedir um token de acesso, copie o token também.',
+    AppStringKey.onboardingGuideStep3Title => 'Cole e conecte',
+    AppStringKey.onboardingGuideStep3Body =>
+      'Cole o endereço na próxima tela — e o token, quando o CompozyOS pedir — e conecte.',
+    AppStringKey.onboardingGuideBack => 'Voltar',
+    AppStringKey.onboardingContinue => 'Continuar',
     AppStringKey.onboardingClose => 'Fechar',
     AppStringKey.onboardingDone => 'Concluir',
-    AppStringKey.onboardingPage1Title => 'Um runtime de agentes na sua máquina',
-    AppStringKey.onboardingPage1Body => 'O CompozyOS roda um daemon no seu computador. Sessões, workspaces e arquivos ficam na sua máquina.',
-    AppStringKey.onboardingPage1Point1 => 'O daemon escuta localmente',
-    AppStringKey.onboardingPage1Point2 => 'Seu workspace fica no disco',
-    AppStringKey.onboardingPage1Point3 => 'Não precisa de conta na nuvem',
-    AppStringKey.onboardingPage2Title => 'O que este app faz',
-    AppStringKey.onboardingPage2Body =>
-      'Este cliente conversa com esse daemon e oferece:',
-    AppStringKey.onboardingSessionsBody =>
-      'Acompanhe e conduza sessões de agentes.',
-    AppStringKey.onboardingAgentsBody =>
-      'Veja quais agentes estão registrados e o que estão fazendo.',
-    AppStringKey.onboardingLoopsBody =>
-      'Execute fluxos de trabalho repetíveis com suas próprias entradas.',
-    AppStringKey.onboardingAutomationsBody =>
-      'Mantenha jobs agendados e consulte o histórico de execuções.',
-    AppStringKey.onboardingPage3Title => 'Conecte ao seu daemon',
-    AppStringKey.onboardingPage3Body => 'O app precisa do endereço do daemon. Neste computador, normalmente é http://localhost:2123.',
-    AppStringKey.onboardingPage3Note => 'localhost é a própria máquina. Em emuladores Android, use 10.0.2.2 para alcançar o computador.',
-    AppStringKey.onboardingPageSemantics => 'Página {page} de {total}',
-    AppStringKey.onboardingSkipSemantics => 'Pular introdução',
     AppStringKey.settingsBack => 'Voltar',
     AppStringKey.settingsIndexSubtitle =>
-      'Daemon, aparência, idioma, introdução e informações do app.',
+      'Daemon, aparência, idioma, guia de conexão e informações do app.',
     AppStringKey.settingsOpenCategory => 'Abrir {title}',
     AppStringKey.settingsCategoryDaemon => 'Daemon',
     AppStringKey.settingsCategoryDaemonDetail =>
@@ -2941,16 +2888,15 @@ class AppStringsPtBr extends AppStrings {
     AppStringKey.settingsDaemonSubtitle =>
       'Conexão, autenticação e workspace do daemon local.',
     AppStringKey.settingsConnectionSection => 'Conexão',
-    AppStringKey.settingsBaseUrlHint => 'ex.: http://localhost:2123',
+    AppStringKey.settingsBaseUrlHint => 'Endereço mostrado no CompozyOS',
     AppStringKey.settingsBaseUrlHelp =>
-      'O padrão é http://localhost:2123 (use 10.0.2.2 no emulador Android).',
+      'Copie o endereço do CompozyOS. Mantenha o esquema e a porta exatamente como aparecem.',
     AppStringKey.settingsBaseUrlRequired => 'A URL base é obrigatória',
     AppStringKey.settingsBaseUrlInvalid =>
-      'Informe uma URL válida com esquema (ex.: http://localhost:2123)',
+      'Informe uma URL válida com esquema (http:// ou https://)',
     AppStringKey.settingsBaseUrlScheme =>
       'O esquema da URL deve ser http:// ou https://',
     AppStringKey.settingsBaseUrlHost => 'A URL precisa incluir um host válido',
-    AppStringKey.settingsEffectiveUrl => 'URL efetiva:',
     AppStringKey.settingsTesting => 'Testando…',
     AppStringKey.settingsTestingConnectivity =>
       'Testando a conexão com o daemon…',

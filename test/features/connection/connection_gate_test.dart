@@ -100,7 +100,8 @@ void main() {
       expect(find.text('Connect to the daemon'), findsOneWidget);
     });
 
-    testWidgets('3. Continue offline -> Shell without persisting confirmation', (tester) async {
+    testWidgets('3. No offline escape: a failed attempt never reaches the shell',
+        (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final repository = SettingsRepository(preferences: prefs);
 
@@ -117,8 +118,10 @@ void main() {
               ),
             ),
           ],
-          child: const MaterialApp(
-            home: ConnectionGate(),
+          child: MaterialApp(
+            home: ConnectionGate(
+              testConnectionOverride: (url) async => null,
+            ),
           ),
         ),
       );
@@ -127,18 +130,23 @@ void main() {
 
       expect(find.byType(DaemonSetupScreen), findsOneWidget);
       expect(find.byType(AppNavigationShell), findsNothing);
+      // There is no bypass control of any kind.
+      expect(find.byKey(const Key('daemon_setup_offline_button')), findsNothing);
+      expect(find.text('Continue offline'), findsNothing);
 
-      // Tap Continue offline
-      final offlineBtnFinder = find.byKey(const Key('daemon_setup_offline_button'));
-      await tester.ensureVisible(offlineBtnFinder);
-      await tester.tap(offlineBtnFinder);
+      await tester.enterText(
+        find.byKey(const Key('daemon_setup_url_field')),
+        'https://daemon.example:8443',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('daemon_setup_test_button')));
       await tester.pumpAndSettle();
 
-      // Gate switches to AppNavigationShell
-      expect(find.byType(AppNavigationShell), findsOneWidget);
-      expect(find.byType(DaemonSetupScreen), findsNothing);
+      // Still on the form, with the error visible.
+      expect(find.byType(DaemonSetupScreen), findsOneWidget);
+      expect(find.byKey(const Key('daemon_setup_error_banner')), findsOneWidget);
+      expect(find.byType(AppNavigationShell), findsNothing);
 
-      // Settings repository still has hasConfirmedConnection == false
       final savedSettings = await repository.loadSettings();
       expect(savedSettings.hasConfirmedConnection, isFalse);
     });
@@ -157,7 +165,7 @@ void main() {
               (ref) => SettingsNotifier(
                 repository,
                 const Settings(
-                  baseUrl: 'http://10.0.2.2:2123',
+                  baseUrl: 'http://192.168.0.10:2123',
                   hasConfirmedConnection: false,
                 ),
               ),
@@ -181,6 +189,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(DaemonSetupScreen), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('daemon_setup_url_field')),
+        'http://192.168.0.10:2123',
+      );
+      await tester.pumpAndSettle();
 
       // Tap Test connection
       final testBtnFinder = find.byKey(const Key('daemon_setup_test_button'));

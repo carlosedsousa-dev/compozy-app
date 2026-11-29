@@ -8,7 +8,8 @@ import '../settings/settings_repository.dart';
 import 'api_exceptions.dart';
 
 /// Returns the default base URL for CompozyOS daemon.
-/// Uses 10.0.2.2 when running on Android emulator/device to reach host loopback.
+/// On Android the host loopback is not reachable from the app sandbox, so the
+/// host alias that the platform routes to the developer machine is used.
 String defaultCompozyBaseUrl({bool? isAndroid}) {
   final android = isAndroid ?? (!kIsWeb && Platform.isAndroid);
   if (android) {
@@ -19,7 +20,9 @@ String defaultCompozyBaseUrl({bool? isAndroid}) {
 
 /// Resolves a user-supplied base URL into one usable from this platform.
 /// - null/blank -> the platform default
-/// - on Android, a loopback host (localhost, 127.0.0.1, [::1]) -> 10.0.2.2, keeping port and path
+/// - on Android, a loopback host (127.0.0.1 range and IPv6 loopback) is
+///   rewritten to the host alias the platform routes to the developer machine,
+///   keeping port and path
 /// - every other value is preserved verbatim (aside from trim + trailing-slash removal)
 String normalizeCompozyBaseUrl(String? raw, {bool? isAndroid}) {
   final android = isAndroid ?? (!kIsWeb && Platform.isAndroid);

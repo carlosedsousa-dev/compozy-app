@@ -95,7 +95,7 @@ void main() {
     expect(repository.cachedSettings?.languageCode, isNull);
   });
 
-  testWidgets('replay onboarding opens the intro and closing returns to settings', (tester) async {
+  testWidgets('how to connect replays the guide and closing returns to settings', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -108,24 +108,18 @@ void main() {
     await tester.pumpWidget(_host(repository));
     await tester.pumpAndSettle();
 
-    await _openCategory(tester, 'onboarding');
-    await _tapRow(tester, const Key('settings_replay_onboarding_button'));
+    await _tapRow(tester, const Key('settings_category_guide'));
 
     expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(find.byKey(const Key('onboarding_screen')), findsOneWidget);
+    expect(find.byKey(const Key('onboarding_guide')), findsOneWidget);
+    // Replay starts on the guide, not on the welcome step.
+    expect(find.byKey(const Key('onboarding_welcome')), findsNothing);
+    expect(find.text('Connect to CompozyOS'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('onboarding_skip')));
+    await tester.tap(find.byKey(const Key('onboarding_close')));
     await tester.pumpAndSettle();
 
     expect(find.byType(OnboardingScreen), findsNothing);
-    // Back on the onboarding category, then back on the index.
-    expect(
-      find.byKey(const Key('settings_replay_onboarding_button')),
-      findsOneWidget,
-    );
-
-    await _tapRow(tester, const Key('settings_subpage_back_button'));
-
     expect(find.byKey(const Key('settings_screen')), findsOneWidget);
     // Replaying never clears the persisted flag.
     expect(repository.cachedSettings?.hasSeenOnboarding, isTrue);
@@ -149,8 +143,8 @@ void main() {
     expect(find.text('Português (Brasil)'), findsOneWidget);
 
     await _tapRow(tester, const Key('settings_subpage_back_button'));
-    await _openCategory(tester, 'onboarding');
 
-    expect(find.text('Rever introdução'), findsOneWidget);
+    expect(find.text('Como conectar'), findsOneWidget);
+    expect(find.text('Rever introdução'), findsNothing);
   });
 }

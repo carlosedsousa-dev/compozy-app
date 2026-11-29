@@ -6,16 +6,19 @@ import '../../../core/theme/compozy_theme.dart';
 
 /// First-run introduction to CompozyOS and this client.
 ///
-/// Three pages, animated horizontally, with a page indicator, Skip and a
-/// primary action. The last page hands the user to the daemon connection gate.
-/// The same screen is reused from Settings ("Replay onboarding"), where the
-/// closing actions return to Settings instead of continuing to the gate.
+/// Two steps, not a carousel: a branded welcome with a single "Start" action,
+/// then the connection guide that lays out the real flow in three ordered
+/// steps before handing the user to the daemon connection gate.
+///
+/// The same screen is reused from Settings ("How to connect"), where [replay]
+/// starts on the guide and closing returns to Settings.
 class OnboardingScreen extends StatefulWidget {
-  /// Called when the user skips, finishes, or closes the replay.
+  /// Called when the user finishes the flow, or closes the replay.
   final VoidCallback onFinished;
 
-  /// Replay mode changes the closing labels: Skip becomes Close and the last
-  /// action becomes Done, because there is no gate to continue into.
+  /// Replay mode starts on the guide, replaces the back affordance with Close,
+  /// and labels the last action "Done", because there is no gate to continue
+  /// into and no welcome screen to return to.
   final bool replay;
 
   const OnboardingScreen({
@@ -24,45 +27,33 @@ class OnboardingScreen extends StatefulWidget {
     this.replay = false,
   });
 
-  static const int pageCount = 3;
-  static const Duration pageTransition = Duration(milliseconds: 300);
+  static const Duration stepTransition = Duration(milliseconds: 260);
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final PageController _controller = PageController();
-  int _index = 0;
+  late bool _showGuide = widget.replay;
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _goTo(int index) {
-    if (index < 0 || index >= OnboardingScreen.pageCount) return;
+  void _openGuide() {
     compozyHaptic();
-    _controller.animateToPage(
-      index,
-      duration: OnboardingScreen.pageTransition,
-      curve: Curves.easeOutCubic,
-    );
+    setState(() => _showGuide = true);
   }
 
-  void _advance() {
-    if (_index == OnboardingScreen.pageCount - 1) {
-      widget.onFinished();
-      return;
-    }
-    _goTo(_index + 1);
+  void _backToWelcome() {
+    compozyHaptic();
+    setState(() => _showGuide = false);
+  }
+
+  void _finish() {
+    compozyHaptic();
+    widget.onFinished();
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final strings = context.strings;
 
     return Scaffold(
       key: const Key('onboarding_screen'),
@@ -74,32 +65,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeader(context, strings),
+                if (_showGuide) _buildGuideHeader(context),
                 Expanded(
-                  child: PageView(
-                    key: const Key('onboarding_page_view'),
-                    controller: _controller,
-                    onPageChanged: (index) {
-                      compozyHaptic();
-                      setState(() => _index = index);
+                  child: AnimatedSwitcher(
+                    duration: OnboardingScreen.stepTransition,
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.02),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      );
                     },
-                    children: [
-                      _PageShell(
-                        key: const Key('onboarding_page_0'),
-                        child: _buildWhatIsPage(context, strings),
-                      ),
-                      _PageShell(
-                        key: const Key('onboarding_page_1'),
-                        child: _buildClientPage(context, strings),
-                      ),
-                      _PageShell(
-                        key: const Key('onboarding_page_2'),
-                        child: _buildConnectPage(context, strings),
-                      ),
-                    ],
+                    child: _showGuide ? _buildGuide() : _buildWelcome(),
                   ),
                 ),
-                _buildFooter(context, strings),
               ],
             ),
           ),
@@ -108,23 +94,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, AppStrings strings) {
+  Widget _buildGuideHeader(BuildContext context) {
     final palette = context.palette;
-    final skipLabel =
-        widget.replay ? strings.onboardingClose : strings.onboardingSkip;
+    final strings = context.strings;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
       child: Row(
         children: [
+          Semantics(
+            button: true,
+            label: widget.replay
+                ? strings.onboardingClose
+                : strings.onboardingGuideBack,
+            child: IconButton(
+              key: Key(
+                widget.replay ? 'onboarding_close' : 'onboarding_guide_back',
+              ),
+              onPressed: widget.replay ? _finish : _backToWelcome,
+              tooltip: widget.replay
+                  ? strings.onboardingClose
+                  : strings.onboardingGuideBack,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Icon(
+                widget.replay ? Icons.close : Icons.arrow_back,
+                size: 20,
+                color: palette.muted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
           Image.asset(
             'assets/brand/compozy_mark.png',
-            width: 24,
-            height: 24,
+            width: 20,
+            height: 20,
             fit: BoxFit.contain,
             errorBuilder: (context, error, stackTrace) => Icon(
               Icons.blur_circular,
-              size: 24,
+              size: 20,
               color: palette.fgStrong,
             ),
           ),
@@ -132,259 +139,176 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Expanded(
             child: Text(
               'CompozyOS',
-              key: const Key('onboarding_brand'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: palette.fgStrong,
-                fontSize: 15,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.2,
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          Semantics(
-            button: true,
-            label: widget.replay ? skipLabel : strings.onboardingSkipSemantics,
-            child: TextButton(
-              key: const Key('onboarding_skip'),
-              onPressed: widget.onFinished,
-              style: TextButton.styleFrom(
-                foregroundColor: palette.muted,
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: CompozyRadius.pill,
-                ),
-              ),
-              child: Text(
-                skipLabel,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildFooter(BuildContext context, AppStrings strings) {
-    final palette = context.palette;
-    final isLast = _index == OnboardingScreen.pageCount - 1;
-    final label = isLast
-        ? (widget.replay ? strings.onboardingDone : strings.onboardingConnect)
-        : strings.onboardingNext;
+  Widget _buildWelcome() {
+    final strings = context.strings;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+    return _StepShell(
+      key: const Key('onboarding_welcome'),
+      footer: _PrimaryAction(
+        actionKey: const Key('onboarding_start'),
+        label: strings.onboardingStart,
+        icon: Icons.arrow_forward,
+        onPressed: _openGuide,
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            label: strings.onboardingPageSemantics(
-              _index + 1,
-              OnboardingScreen.pageCount,
-            ),
-            child: Row(
-              key: const Key('onboarding_indicator'),
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var page = 0; page < OnboardingScreen.pageCount; page++)
-                  AnimatedContainer(
-                    key: Key('onboarding_indicator_dot_$page'),
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    width: page == _index ? 22 : 6,
-                    height: 6,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    decoration: BoxDecoration(
-                      color: page == _index
-                          ? palette.fgStrong
-                          : palette.lineStrong,
-                      borderRadius: CompozyRadius.pill,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            key: const Key('onboarding_next'),
-            onPressed: _advance,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: palette.primary,
-              foregroundColor: palette.primaryInk,
-              elevation: 0,
-              minimumSize: const Size(double.infinity, 48),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 14,
-              ),
-              shape: const RoundedRectangleBorder(
-                borderRadius: CompozyRadius.pill,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  isLast && !widget.replay
-                      ? Icons.cable_outlined
-                      : Icons.arrow_forward,
-                  size: 18,
-                ),
-              ],
-            ),
-          ),
+          const Center(child: _BrandMark()),
+          const SizedBox(height: 28),
+          _PageTitle(text: strings.onboardingWelcomeTitle, centered: true),
+          const SizedBox(height: 12),
+          _PageBody(text: strings.onboardingWelcomeBody, centered: true),
         ],
       ),
     );
   }
 
-  Widget _buildWhatIsPage(BuildContext context, AppStrings strings) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _PageBadge(icon: Icons.dns_outlined),
-        const SizedBox(height: 24),
-        _PageTitle(text: strings.onboardingPage1Title),
-        const SizedBox(height: 12),
-        _PageBody(text: strings.onboardingPage1Body),
-        const SizedBox(height: 24),
-        _Bullet(text: strings.onboardingPage1Point1),
-        _Bullet(text: strings.onboardingPage1Point2),
-        _Bullet(text: strings.onboardingPage1Point3),
-      ],
-    );
-  }
+  Widget _buildGuide() {
+    final strings = context.strings;
 
-  Widget _buildClientPage(BuildContext context, AppStrings strings) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _PageBadge(icon: Icons.dashboard_customize_outlined),
-        const SizedBox(height: 24),
-        _PageTitle(text: strings.onboardingPage2Title),
-        const SizedBox(height: 12),
-        _PageBody(text: strings.onboardingPage2Body),
-        const SizedBox(height: 20),
-        _FeatureRow(
-          icon: Icons.chat_bubble_outline,
-          title: strings.navSessions,
-          body: strings.onboardingSessionsBody,
-        ),
-        _FeatureRow(
-          icon: Icons.hub_outlined,
-          title: strings.navAgents,
-          body: strings.onboardingAgentsBody,
-        ),
-        _FeatureRow(
-          icon: Icons.all_inclusive,
-          title: strings.navLoops,
-          body: strings.onboardingLoopsBody,
-        ),
-        _FeatureRow(
-          icon: Icons.schedule_outlined,
-          title: strings.navAutomations,
-          body: strings.onboardingAutomationsBody,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildConnectPage(BuildContext context, AppStrings strings) {
-    final palette = context.palette;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _PageBadge(icon: Icons.cable_outlined),
-        const SizedBox(height: 24),
-        _PageTitle(text: strings.onboardingPage3Title),
-        const SizedBox(height: 12),
-        _PageBody(text: strings.onboardingPage3Body),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: palette.card,
-            borderRadius: CompozyRadius.card,
-            border: Border.all(color: palette.line, width: 1),
+    return _StepShell(
+      key: const Key('onboarding_guide'),
+      footer: _PrimaryAction(
+        actionKey: const Key('onboarding_finish'),
+        label: widget.replay
+            ? strings.onboardingDone
+            : strings.onboardingContinue,
+        icon: widget.replay ? Icons.check : Icons.arrow_forward,
+        onPressed: _finish,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _GuideBadge(),
+          const SizedBox(height: 20),
+          _PageTitle(text: strings.onboardingGuideTitle),
+          const SizedBox(height: 10),
+          _PageBody(text: strings.onboardingGuideBody),
+          const SizedBox(height: 24),
+          _GuideStep(
+            stepKey: const Key('onboarding_guide_step_1'),
+            number: '1',
+            title: strings.onboardingGuideStep1Title,
+            body: strings.onboardingGuideStep1Body,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, size: 18, color: palette.muted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  strings.onboardingPage3Note,
-                  style: TextStyle(
-                    color: palette.muted,
-                    fontSize: 13,
-                    height: 1.45,
-                  ),
-                ),
-              ),
-            ],
+          _GuideStep(
+            stepKey: const Key('onboarding_guide_step_2'),
+            number: '2',
+            title: strings.onboardingGuideStep2Title,
+            body: strings.onboardingGuideStep2Body,
           ),
-        ),
-      ],
+          _GuideStep(
+            stepKey: const Key('onboarding_guide_step_3'),
+            number: '3',
+            title: strings.onboardingGuideStep3Title,
+            body: strings.onboardingGuideStep3Body,
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Scrollable page shell: content stays centered on tall viewports and
-/// scrolls instead of overflowing on short ones or with large text.
-class _PageShell extends StatelessWidget {
+/// Step shell: the body scrolls (and stays centered on tall viewports) while
+/// the primary action stays pinned and reachable, even on short viewports or
+/// with large text.
+class _StepShell extends StatelessWidget {
   final Widget child;
+  final Widget footer;
 
-  const _PageShell({super.key, required this.child});
+  const _StepShell({super.key, required this.child, required this.footer});
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight > 24
+                        ? constraints.maxHeight - 24
+                        : 0,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: child,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxHeight > 40
-                  ? constraints.maxHeight - 40
-                  : 0,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: child,
-              ),
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+              child: footer,
             ),
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
 
-class _PageBadge extends StatelessWidget {
-  final IconData icon;
+/// The product mark, shown once at full size on the welcome step.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark();
 
-  const _PageBadge({required this.icon});
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    return Container(
+      key: const Key('onboarding_brand_mark'),
+      width: 88,
+      height: 88,
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: CompozyRadius.card,
+        border: Border.all(color: palette.line, width: 1),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Image.asset(
+        'assets/brand/compozy_mark.png',
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => Icon(
+          Icons.blur_circular,
+          size: 40,
+          color: palette.fgStrong,
+        ),
+      ),
+    );
+  }
+}
+
+class _GuideBadge extends StatelessWidget {
+  const _GuideBadge();
 
   @override
   Widget build(BuildContext context) {
@@ -401,7 +325,7 @@ class _PageBadge extends StatelessWidget {
           border: Border.all(color: palette.line, width: 1),
         ),
         child: Center(
-          child: Icon(icon, size: 26, color: palette.fgStrong),
+          child: Icon(Icons.cable_outlined, size: 26, color: palette.fgStrong),
         ),
       ),
     );
@@ -410,19 +334,20 @@ class _PageBadge extends StatelessWidget {
 
 class _PageTitle extends StatelessWidget {
   final String text;
+  final bool centered;
 
-  const _PageTitle({required this.text});
+  const _PageTitle({required this.text, this.centered = false});
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final textScaler = MediaQuery.textScalerOf(context);
 
     return Text(
       text,
+      textAlign: centered ? TextAlign.center : TextAlign.start,
       style: TextStyle(
         color: palette.fgStrong,
-        fontSize: textScaler.scale(26),
+        fontSize: 26,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.6,
         height: 1.15,
@@ -433,67 +358,36 @@ class _PageTitle extends StatelessWidget {
 
 class _PageBody extends StatelessWidget {
   final String text;
+  final bool centered;
 
-  const _PageBody({required this.text});
+  const _PageBody({required this.text, this.centered = false});
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final textScaler = MediaQuery.textScalerOf(context);
 
     return Text(
       text,
+      textAlign: centered ? TextAlign.center : TextAlign.start,
       style: TextStyle(
         color: palette.muted,
-        fontSize: textScaler.scale(14.5),
+        fontSize: 14.5,
         height: 1.5,
       ),
     );
   }
 }
 
-class _Bullet extends StatelessWidget {
-  final String text;
-
-  const _Bullet({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(Icons.check, size: 16, color: palette.success),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: palette.fg,
-                fontSize: 13.5,
-                height: 1.45,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FeatureRow extends StatelessWidget {
-  final IconData icon;
+/// One ordered step of the connection guide: number, title, explanation.
+class _GuideStep extends StatelessWidget {
+  final Key stepKey;
+  final String number;
   final String title;
   final String body;
 
-  const _FeatureRow({
-    required this.icon,
+  const _GuideStep({
+    required this.stepKey,
+    required this.number,
     required this.title,
     required this.body,
   });
@@ -503,20 +397,29 @@ class _FeatureRow extends StatelessWidget {
     final palette = context.palette;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      key: stepKey,
+      padding: const EdgeInsets.only(bottom: 16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 32,
-            height: 32,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
-              color: palette.card,
-              borderRadius: CompozyRadius.input,
+              color: palette.surface2,
+              borderRadius: CompozyRadius.pill,
               border: Border.all(color: palette.line, width: 1),
             ),
             child: Center(
-              child: Icon(icon, size: 16, color: palette.fgStrong),
+              child: Text(
+                number,
+                style: TextStyle(
+                  color: palette.fgStrong,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'monospace',
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -528,8 +431,9 @@ class _FeatureRow extends StatelessWidget {
                   title,
                   style: TextStyle(
                     color: palette.fgStrong,
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
+                    height: 1.3,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -537,13 +441,66 @@ class _FeatureRow extends StatelessWidget {
                   body,
                   style: TextStyle(
                     color: palette.muted,
-                    fontSize: 12.5,
+                    fontSize: 13,
                     height: 1.45,
                   ),
                 ),
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The single primary action of a step: full-width monochrome pill.
+class _PrimaryAction extends StatelessWidget {
+  final Key actionKey;
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const _PrimaryAction({
+    required this.actionKey,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    return ElevatedButton(
+      key: actionKey,
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: palette.primary,
+        foregroundColor: palette.primaryInk,
+        elevation: 0,
+        minimumSize: const Size(double.infinity, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        shape: const RoundedRectangleBorder(
+          borderRadius: CompozyRadius.pill,
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(icon, size: 18),
         ],
       ),
     );

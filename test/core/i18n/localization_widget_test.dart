@@ -173,8 +173,9 @@ void main() {
       expect(find.text('Conecte ao daemon'), findsOneWidget);
       expect(find.text('Endereço do daemon'), findsOneWidget);
       expect(find.text('Testar conexão'), findsOneWidget);
-      expect(find.text('Continuar offline'), findsOneWidget);
-      expect(find.textContaining('No Android, localhost é o próprio aparelho'), findsOneWidget);
+      expect(find.text('Endereço mostrado no CompozyOS'), findsOneWidget);
+      expect(find.text('Continuar offline'), findsNothing);
+      expect(find.textContaining('No Android'), findsNothing);
       expect(find.text('Connect to the daemon'), findsNothing);
     });
 

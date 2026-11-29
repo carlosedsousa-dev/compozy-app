@@ -50,15 +50,42 @@ void main() {
       const pt = AppStringsPtBr();
 
       expect(
-        en.setupTimeout('http://localhost:2123'),
-        contains('http://localhost:2123'),
+        en.setupTimeout('http://daemon.example:2123'),
+        contains('http://daemon.example:2123'),
       );
       expect(
-        pt.setupRefused('http://10.0.2.2:2123'),
-        contains('http://10.0.2.2:2123'),
+        pt.setupRefused('http://daemon.example:2123'),
+        contains('http://daemon.example:2123'),
       );
-      expect(pt.onboardingPageSemantics(2, 3), 'Página 2 de 3');
+      expect(pt.onboardingGuideStep3Body, contains('token'));
       expect(pt.useWorkspace('ws_teste'), contains('ws_teste'));
+    });
+
+    test('no locale exposes local host or emulator guidance', () {
+      const tables = <AppStrings>[AppStringsEn(), AppStringsPtBr()];
+      const forbidden = <String>[
+        'localhost',
+        '10.0.2.2',
+        '127.0.0.1',
+        'emulator',
+        'emulador',
+        'continue offline',
+        'continuar offline',
+      ];
+
+      for (final table in tables) {
+        for (final key in AppStringKey.values) {
+          final value = table.resolve(key).toLowerCase();
+          for (final word in forbidden) {
+            expect(
+              value.contains(word),
+              isFalse,
+              reason: 'AppStringKey.${key.name} must not mention "$word": '
+                  '"${table.resolve(key)}"',
+            );
+          }
+        }
+      }
     });
 
     test('delegate loads the locale implementation', () async {

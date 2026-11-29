@@ -34,66 +34,152 @@ void _useViewport(WidgetTester tester, Size size) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-Future<void> _tapNext(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('onboarding_next')));
+/// Every string currently on screen, so copy can be checked as rendered.
+Iterable<String> _renderedTexts(WidgetTester tester) {
+  return tester
+      .widgetList<Text>(find.byType(Text))
+      .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '');
+}
+
+const List<String> _forbiddenWords = <String>[
+  'localhost',
+  '10.0.2.2',
+  '127.0.0.1',
+  'emulator',
+  'emulador',
+];
+
+void _expectNoForbiddenCopy(WidgetTester tester) {
+  for (final text in _renderedTexts(tester)) {
+    final lowered = text.toLowerCase();
+    for (final word in _forbiddenWords) {
+      expect(
+        lowered.contains(word),
+        isFalse,
+        reason: 'Rendered copy must not mention "$word" (found: "$text")',
+      );
+    }
+  }
+}
+
+Future<void> _start(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('onboarding_start')));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('shows the first page with skip, next and three indicator dots', (tester) async {
+  testWidgets('welcome shows the brand mark and a single Start action',
+      (tester) async {
     _useViewport(tester, const Size(400, 800));
     var finished = false;
 
-    await tester.pumpWidget(_host(OnboardingScreen(onFinished: () => finished = true)));
+    await tester.pumpWidget(
+      _host(OnboardingScreen(onFinished: () => finished = true)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('onboarding_screen')), findsOneWidget);
-    expect(find.text('An agent runtime on your machine'), findsOneWidget);
-    expect(find.text('Skip'), findsOneWidget);
-    expect(find.text('Next'), findsOneWidget);
-    for (var page = 0; page < OnboardingScreen.pageCount; page++) {
-      expect(find.byKey(Key('onboarding_indicator_dot_$page')), findsOneWidget);
-    }
-    expect(finished, isFalse);
-  });
+    expect(find.byKey(const Key('onboarding_welcome')), findsOneWidget);
+    expect(find.text('Welcome to CompozyOS'), findsOneWidget);
 
-  testWidgets('next advances through all three pages and the last action finishes', (tester) async {
-    _useViewport(tester, const Size(400, 800));
-    var finished = false;
+    final mark = find.byKey(const Key('onboarding_brand_mark'));
+    expect(mark, findsOneWidget);
+    final image = tester.widget<Image>(
+      find.descendant(of: mark, matching: find.byType(Image)),
+    );
+    expect(
+      (image.image as AssetImage).assetName,
+      'assets/brand/compozy_mark.png',
+    );
 
-    await tester.pumpWidget(_host(OnboardingScreen(onFinished: () => finished = true)));
-    await tester.pumpAndSettle();
-
-    await _tapNext(tester);
-    expect(find.text('What this app does'), findsOneWidget);
-    expect(find.text('Sessions'), findsOneWidget);
-    expect(find.text('Automations'), findsOneWidget);
-
-    await _tapNext(tester);
-    expect(find.text('Connect to your daemon'), findsOneWidget);
-    expect(find.textContaining('10.0.2.2'), findsOneWidget);
-    expect(find.text('Connect'), findsOneWidget);
+    // One primary action and nothing else: no carousel, no skip.
+    expect(find.byKey(const Key('onboarding_start')), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
     expect(find.text('Next'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
-    expect(finished, isTrue);
+    expect(find.byKey(const Key('onboarding_guide')), findsNothing);
+    expect(finished, isFalse);
+    _expectNoForbiddenCopy(tester);
   });
 
-  testWidgets('skip finishes from the first page', (tester) async {
+  testWidgets('Start opens the guide with the three connection steps in order',
+      (tester) async {
     _useViewport(tester, const Size(400, 800));
     var finished = false;
 
-    await tester.pumpWidget(_host(OnboardingScreen(onFinished: () => finished = true)));
+    await tester.pumpWidget(
+      _host(OnboardingScreen(onFinished: () => finished = true)),
+    );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('onboarding_skip')));
+    await _start(tester);
+
+    expect(find.byKey(const Key('onboarding_welcome')), findsNothing);
+    expect(find.byKey(const Key('onboarding_guide')), findsOneWidget);
+    expect(find.text('Connect to CompozyOS'), findsOneWidget);
+    expect(find.text('Open CompozyOS'), findsOneWidget);
+    expect(find.text('Copy the daemon address'), findsOneWidget);
+    expect(find.text('Paste it and connect'), findsOneWidget);
+
+    // The guide explains the real order, not a feature tour.
+    final first = tester.getTopLeft(find.byKey(const Key('onboarding_guide_step_1')));
+    final second = tester.getTopLeft(find.byKey(const Key('onboarding_guide_step_2')));
+    final third = tester.getTopLeft(find.byKey(const Key('onboarding_guide_step_3')));
+    expect(first.dy, lessThan(second.dy));
+    expect(second.dy, lessThan(third.dy));
+
+    expect(find.byKey(const Key('onboarding_finish')), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(finished, isFalse);
+    _expectNoForbiddenCopy(tester);
+  });
+
+  testWidgets('guide copy stays free of local host and emulator advice',
+      (tester) async {
+    _useViewport(tester, const Size(400, 800));
+
+    await tester.pumpWidget(_host(OnboardingScreen(onFinished: () {})));
+    await tester.pumpAndSettle();
+    await _start(tester);
+
+    final copy = _renderedTexts(tester).join('\n').toLowerCase();
+    expect(copy, isNot(contains('lan')));
+    expect(copy, isNot(contains('port')));
+    _expectNoForbiddenCopy(tester);
+  });
+
+  testWidgets('finishing the guide reports completion', (tester) async {
+    _useViewport(tester, const Size(400, 800));
+    var finished = false;
+
+    await tester.pumpWidget(
+      _host(OnboardingScreen(onFinished: () => finished = true)),
+    );
+    await tester.pumpAndSettle();
+    await _start(tester);
+
+    await tester.tap(find.byKey(const Key('onboarding_finish')));
     await tester.pumpAndSettle();
 
     expect(finished, isTrue);
   });
 
-  testWidgets('replay mode closes instead of continuing to the gate', (tester) async {
+  testWidgets('the guide can step back to the welcome screen', (tester) async {
+    _useViewport(tester, const Size(400, 800));
+
+    await tester.pumpWidget(_host(OnboardingScreen(onFinished: () {})));
+    await tester.pumpAndSettle();
+    await _start(tester);
+
+    await tester.tap(find.byKey(const Key('onboarding_guide_back')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('onboarding_welcome')), findsOneWidget);
+    expect(find.byKey(const Key('onboarding_start')), findsOneWidget);
+  });
+
+  testWidgets('replay mode opens the guide and closes instead of continuing',
+      (tester) async {
     _useViewport(tester, const Size(400, 800));
     var finished = false;
 
@@ -102,40 +188,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Close'), findsOneWidget);
-    expect(find.text('Skip'), findsNothing);
-
-    await _tapNext(tester);
-    await _tapNext(tester);
-
+    // Straight to the guide: no welcome step on replay.
+    expect(find.byKey(const Key('onboarding_welcome')), findsNothing);
+    expect(find.byKey(const Key('onboarding_guide')), findsOneWidget);
+    expect(find.text('How to connect'), findsNothing);
     expect(find.text('Done'), findsOneWidget);
-    expect(find.text('Connect'), findsNothing);
+    expect(find.text('Start'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('onboarding_next')));
+    await tester.tap(find.byKey(const Key('onboarding_close')));
     await tester.pumpAndSettle();
     expect(finished, isTrue);
-  });
-
-  testWidgets('page indicator announces the current page', (tester) async {
-    _useViewport(tester, const Size(400, 800));
-    final semantics = tester.ensureSemantics();
-
-    await tester.pumpWidget(_host(OnboardingScreen(onFinished: () {})));
-    await tester.pumpAndSettle();
-
-    expect(
-      tester.getSemantics(find.byKey(const Key('onboarding_indicator'))).label,
-      'Page 1 of 3',
-    );
-
-    await _tapNext(tester);
-
-    expect(
-      tester.getSemantics(find.byKey(const Key('onboarding_indicator'))).label,
-      'Page 2 of 3',
-    );
-
-    semantics.dispose();
   });
 
   testWidgets('renders in pt-BR', (tester) async {
@@ -149,12 +211,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Um runtime de agentes na sua máquina'), findsOneWidget);
-    expect(find.text('Pular'), findsOneWidget);
-    expect(find.text('Próximo'), findsOneWidget);
+    expect(find.text('Bem-vindo ao CompozyOS'), findsOneWidget);
+    expect(find.text('Começar'), findsOneWidget);
+    expect(find.text('Start'), findsNothing);
+
+    await _start(tester);
+    expect(find.text('Conectar ao CompozyOS'), findsOneWidget);
+    expect(find.text('Copie o endereço do daemon'), findsOneWidget);
+    expect(find.text('Continuar'), findsOneWidget);
   });
 
-  testWidgets('survives a 320dp viewport with 2x text scale without overflow', (tester) async {
+  testWidgets('survives a 320dp viewport with 2x text scale without overflow',
+      (tester) async {
     _useViewport(tester, const Size(320, 568));
 
     await tester.pumpWidget(
@@ -166,9 +234,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    for (var page = 0; page < OnboardingScreen.pageCount - 1; page++) {
-      await _tapNext(tester);
-      expect(tester.takeException(), isNull);
-    }
+    await tester.ensureVisible(find.byKey(const Key('onboarding_start')));
+    await _start(tester);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.byKey(const Key('onboarding_finish')));
+    expect(tester.takeException(), isNull);
   });
 }

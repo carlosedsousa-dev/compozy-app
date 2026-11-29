@@ -35,7 +35,8 @@ class _InMemorySettingsRepository implements SettingsRepository {
 }
 
 void main() {
-  testWidgets('first launch shows onboarding, which persists the seen flag', (tester) async {
+  testWidgets('first launch shows welcome then guide, which persists the seen flag',
+      (tester) async {
     final repository = _InMemorySettingsRepository(const Settings());
 
     await tester.pumpWidget(
@@ -50,9 +51,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.byKey(const Key('onboarding_welcome')), findsOneWidget);
     expect(find.byType(ConnectionGate), findsNothing);
 
-    await tester.tap(find.byKey(const Key('onboarding_skip')));
+    await tester.tap(find.byKey(const Key('onboarding_start')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('onboarding_guide')), findsOneWidget);
+    expect(find.byType(DaemonSetupScreen), findsNothing);
+
+    await tester.tap(find.byKey(const Key('onboarding_finish')));
     await tester.pumpAndSettle();
 
     expect(find.byType(OnboardingScreen), findsNothing);

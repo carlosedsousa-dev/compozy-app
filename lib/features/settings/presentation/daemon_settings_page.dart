@@ -43,27 +43,13 @@ class _DaemonSettingsPageState extends ConsumerState<DaemonSettingsPage> {
 
   bool get _isAndroid => widget.isAndroid ?? (!kIsWeb && Platform.isAndroid);
 
-  static const _loopbackHosts = {
+  static const _hostAliases = {
     'localhost',
     '127.0.0.1',
     '10.0.2.2',
     '::1',
     '[::1]',
   };
-
-  bool _isLoopbackHost(String url) {
-    final trimmed = url.trim();
-    if (trimmed.isEmpty) return false;
-    final uri = Uri.tryParse(trimmed);
-    if (uri == null || !uri.hasAuthority) return false;
-    final host = uri.host.toLowerCase();
-    final cleanHost = (host.startsWith('[') && host.endsWith(']'))
-        ? host.substring(1, host.length - 1)
-        : host;
-    return cleanHost == 'localhost' ||
-        cleanHost == '127.0.0.1' ||
-        cleanHost == '::1';
-  }
 
   @override
   void initState() {
@@ -179,8 +165,9 @@ class _DaemonSettingsPageState extends ConsumerState<DaemonSettingsPage> {
 
     if (oldHost == newHost) return false;
 
-    // Both are local loopback aliases (e.g. host localhost <-> Android 10.0.2.2)
-    if (_loopbackHosts.contains(oldHost) && _loopbackHosts.contains(newHost)) {
+    // Both hosts are aliases that resolve to the same machine, so this switch
+    // does not change where the daemon actually lives.
+    if (_hostAliases.contains(oldHost) && _hostAliases.contains(newHost)) {
       return false;
     }
 
@@ -432,8 +419,6 @@ class _DaemonSettingsPageState extends ConsumerState<DaemonSettingsPage> {
               return null;
             },
           ),
-          if (_isAndroid && _isLoopbackHost(_baseUrlController.text))
-            _buildLoopbackHelper(context),
           const SizedBox(height: 6),
           SettingsHelpText(text: strings.settingsBaseUrlHelp),
           const SizedBox(height: 14),
@@ -470,79 +455,6 @@ class _DaemonSettingsPageState extends ConsumerState<DaemonSettingsPage> {
           if (_isTestingConnection || _testFeedbackMessage != null) ...[
             const SizedBox(height: 12),
             _buildTestConnectionFeedback(context),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLoopbackHelper(BuildContext context) {
-    final palette = context.palette;
-    final strings = context.strings;
-    final typedUrl = _baseUrlController.text.trim();
-    final effectiveUrl = normalizeCompozyBaseUrl(typedUrl, isAndroid: true);
-
-    return Container(
-      key: const Key('settings_loopback_helper'),
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface2,
-        borderRadius: CompozyRadius.input,
-        border: Border.all(color: palette.lineStrong, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, size: 15, color: palette.warning),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  strings.setupAndroidHint,
-                  style: TextStyle(
-                    color: palette.muted,
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (effectiveUrl != typedUrl) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: palette.elevated,
-                borderRadius: CompozyRadius.input,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    strings.settingsEffectiveUrl,
-                    style: TextStyle(fontSize: 12, color: palette.muted),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      effectiveUrl,
-                      key: const Key('settings_effective_url_text'),
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: palette.fgStrong,
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ],
       ),

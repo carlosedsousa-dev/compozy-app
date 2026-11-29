@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:compozy_app/core/network/compozy_api_client.dart';
 import 'package:compozy_app/core/network/health_checker.dart';
 import 'package:compozy_app/core/presentation/workspace_catalog.dart';
 import 'package:compozy_app/core/settings/settings.dart';
@@ -90,7 +91,7 @@ void main() {
       _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository(
         const Settings(
-          baseUrl: 'http://localhost:2123',
+          baseUrl: 'http://192.168.0.10:2123',
           apiToken: 'initial-token',
           activeWorkspaceId: 'ws-main',
         ),
@@ -102,7 +103,7 @@ void main() {
       expect(find.byKey(const Key('settings_screen')), findsOneWidget);
       expect(
         find.text(
-          'Daemon, appearance, language, onboarding and app information.',
+          'Daemon, appearance, language, connection guide and app information.',
         ),
         findsOneWidget,
       );
@@ -111,7 +112,7 @@ void main() {
         'daemon',
         'appearance',
         'language',
-        'onboarding',
+        'guide',
         'about',
       ]) {
         expect(find.byKey(Key('settings_category_$id')), findsOneWidget);
@@ -120,11 +121,11 @@ void main() {
       expect(find.text('Daemon'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
       expect(find.text('Language'), findsOneWidget);
-      expect(find.text('Onboarding'), findsOneWidget);
+      expect(find.text('How to connect'), findsOneWidget);
       expect(find.text('About'), findsOneWidget);
 
       // Truthful current values, never fabricated.
-      expect(find.text('localhost'), findsOneWidget);
+      expect(find.text('192.168.0.10'), findsOneWidget);
       expect(find.text('Dark'), findsOneWidget);
       expect(find.text('System'), findsOneWidget);
       expect(find.text('v0.2.0'), findsOneWidget);
@@ -140,7 +141,7 @@ void main() {
       _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository(
         const Settings(
-          baseUrl: 'http://localhost:2123',
+          baseUrl: 'http://192.168.0.10:2123',
           apiToken: 'initial-token',
           activeWorkspaceId: 'ws-main',
         ),
@@ -161,7 +162,7 @@ void main() {
       expect(find.byKey(const Key('settings_workspace_field')), findsOneWidget);
 
       // Verify prefilled values
-      expect(find.text('http://localhost:2123'), findsOneWidget);
+      expect(find.text('http://192.168.0.10:2123'), findsOneWidget);
       expect(find.text('initial-token'), findsOneWidget);
       expect(find.text('ws-main'), findsWidgets);
 
@@ -205,7 +206,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Enter a valid URL with scheme (e.g. http://localhost:2123)'),
+        find.text('Enter a valid URL with scheme (http:// or https://)'),
         findsOneWidget,
       );
 
@@ -486,83 +487,59 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify daemon defaults restored
-      expect(notifier.state.baseUrl, 'http://localhost:2123');
+      expect(notifier.state.baseUrl, defaultCompozyBaseUrl());
       expect(notifier.state.apiToken, isNull);
       expect(notifier.state.activeWorkspaceId, isNull);
       // Appearance and language are separate categories and stay untouched.
       expect(notifier.state.themeMode, ThemeMode.light);
       expect(notifier.state.languageCode, 'en');
 
-      expect(find.text('http://localhost:2123'), findsOneWidget);
+      expect(find.text(defaultCompozyBaseUrl()), findsOneWidget);
       expect(find.text('Settings reset to defaults'), findsOneWidget);
     });
 
-    testWidgets(
-      'shows loopback helper on Android with effective URL, and disappears on non-loopback',
-      (tester) async {
-        _usePhoneViewport(tester);
-        final repo = _InMemorySettingsRepository(
-          const Settings(baseUrl: 'http://localhost:2123'),
-        );
-
-        await tester.pumpWidget(_host(repo, isAndroid: true));
-        await tester.pumpAndSettle();
-        await _openCategory(tester, 'daemon');
-
-        // Loopback helper is visible on Android with localhost
-        expect(
-          find.byKey(const Key('settings_loopback_helper')),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('localhost refers to the device itself'),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('settings_effective_url_text')),
-          findsOneWidget,
-        );
-        expect(find.text('http://10.0.2.2:2123'), findsOneWidget);
-
-        // Enter non-loopback custom IP
-        final baseUrlField = find.byKey(const Key('settings_base_url_field'));
-        await tester.enterText(baseUrlField, 'http://192.168.1.120:2123');
-        await tester.pumpAndSettle();
-
-        // Loopback helper should disappear
-        expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
-
-        // Enter emulator gateway 10.0.2.2 (already the phone-to-host gateway)
-        await tester.enterText(baseUrlField, 'http://10.0.2.2:2123');
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
-
-        // Enter 127.0.0.1 (loopback) again
-        await tester.enterText(baseUrlField, 'http://127.0.0.1:8080');
-        await tester.pumpAndSettle();
-
-        expect(
-          find.byKey(const Key('settings_loopback_helper')),
-          findsOneWidget,
-        );
-        expect(find.text('http://10.0.2.2:8080'), findsOneWidget);
-      },
-    );
-
-    testWidgets('does not show loopback helper when not running on Android', (
+    testWidgets('base URL field never shows local host or emulator advice', (
       tester,
     ) async {
       _usePhoneViewport(tester);
       final repo = _InMemorySettingsRepository(
-        const Settings(baseUrl: 'http://localhost:2123'),
+        const Settings(baseUrl: 'http://192.168.0.10:2123'),
       );
 
-      await tester.pumpWidget(_host(repo, isAndroid: false));
+      await tester.pumpWidget(_host(repo, isAndroid: true));
       await tester.pumpAndSettle();
       await _openCategory(tester, 'daemon');
 
+      // The hint names the source of the address; the help keeps the shape.
+      expect(find.text('Address shown in CompozyOS'), findsOneWidget);
+      expect(
+        find.text(
+          'Copy the address from CompozyOS. Keep the scheme and port exactly '
+          'as shown.',
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('settings_loopback_helper')), findsNothing);
+
+      const forbidden = <String>[
+        'localhost',
+        '10.0.2.2',
+        '127.0.0.1',
+        'emulator',
+        'emulador',
+      ];
+      final rendered = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((text) => (text.data ?? '').toLowerCase());
+      for (final text in rendered) {
+        for (final word in forbidden) {
+          expect(
+            text.contains(word),
+            isFalse,
+            reason: 'Settings copy must not mention "$word" (found: "$text")',
+          );
+        }
+      }
     });
 
     testWidgets('test connection works on Android with custom checker', (

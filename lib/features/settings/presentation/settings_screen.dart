@@ -7,11 +7,11 @@ import '../../../core/network/daemon_status.dart';
 import '../../../core/presentation/compozy_feedback.dart';
 import '../../../core/settings/settings_repository.dart';
 import '../../../core/theme/compozy_theme.dart';
+import '../../onboarding/presentation/onboarding_screen.dart';
 import 'about_settings_page.dart';
 import 'appearance_settings_page.dart';
 import 'daemon_settings_page.dart';
 import 'language_settings_page.dart';
-import 'onboarding_settings_page.dart';
 
 /// Settings index: one row per category; each row opens a subpage.
 ///
@@ -26,6 +26,20 @@ class SettingsScreen extends ConsumerWidget {
     compozyHaptic();
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  /// Replays the connection guide used on first run. The guide closes back to
+  /// Settings and never clears the remembered "seen once" flag.
+  Future<void> _openConnectionGuide(BuildContext context) async {
+    compozyHaptic();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => OnboardingScreen(
+          replay: true,
+          onFinished: () => Navigator.of(routeContext).pop(),
+        ),
+      ),
+    );
   }
 
   @override
@@ -65,11 +79,11 @@ class SettingsScreen extends ConsumerWidget {
         onTap: () => _openCategory(context, const LanguageSettingsPage()),
       ),
       _SettingsCategoryData(
-        id: 'onboarding',
-        icon: Icons.auto_stories_outlined,
-        title: strings.settingsOnboardingTitle,
-        detail: strings.settingsOnboardingDescription,
-        onTap: () => _openCategory(context, const OnboardingSettingsPage()),
+        id: 'guide',
+        icon: Icons.cable_outlined,
+        title: strings.settingsHowToConnectTitle,
+        detail: strings.settingsHowToConnectDetail,
+        onTap: () => _openConnectionGuide(context),
       ),
       _SettingsCategoryData(
         id: 'about',

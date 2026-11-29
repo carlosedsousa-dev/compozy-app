@@ -3,9 +3,60 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:compozy_app/core/i18n/app_strings.dart';
 import 'package:compozy_app/core/settings/settings.dart';
 import 'package:compozy_app/core/settings/settings_repository.dart';
+import 'package:compozy_app/core/theme/compozy_theme.dart';
 import 'package:compozy_app/features/connection/presentation/daemon_setup_screen.dart';
+
+class _InMemorySettingsRepository implements SettingsRepository {
+  Settings _settings;
+
+  _InMemorySettingsRepository(Settings initial) : _settings = initial;
+
+  @override
+  Settings? get cachedSettings => _settings;
+
+  @override
+  Future<Settings> loadSettings() async => _settings;
+
+  @override
+  Future<Settings> getSettings() async => _settings;
+
+  @override
+  Future<void> saveSettings(Settings settings) async {
+    _settings = settings;
+  }
+
+  @override
+  Future<void> updateSettings(Settings settings) async {
+    _settings = settings;
+  }
+}
+
+const List<String> _forbiddenWords = <String>[
+  'localhost',
+  '10.0.2.2',
+  '127.0.0.1',
+  'emulator',
+  'emulador',
+];
+
+void _expectNoForbiddenCopy(WidgetTester tester) {
+  final texts = tester
+      .widgetList<Text>(find.byType(Text))
+      .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '');
+  for (final text in texts) {
+    final lowered = text.toLowerCase();
+    for (final word in _forbiddenWords) {
+      expect(
+        lowered.contains(word),
+        isFalse,
+        reason: 'Rendered copy must not mention "$word" (found: "$text")',
+      );
+    }
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,12 +65,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  tearDown(() {
-    // Reset view physical size if modified in tests
-  });
-
   group('DaemonSetupScreen', () {
-    testWidgets('renders no connection shortcut chips', (tester) async {
+    testWidgets('a fresh install starts with an empty, neutral address field',
+        (tester) async {
       await tester.pumpWidget(
         const ProviderScope(
           child: MaterialApp(
@@ -29,20 +77,46 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Connection shortcuts'), findsNothing);
-      expect(find.byKey(const Key('candidate_emulator')), findsNothing);
-      expect(find.byKey(const Key('candidate_localhost')), findsNothing);
-
-      // The daemon-address input remains the way to configure the address.
       final urlFieldFinder = find.byKey(const Key('daemon_setup_url_field'));
       expect(urlFieldFinder, findsOneWidget);
-      await tester.enterText(urlFieldFinder, 'http://127.0.0.1:9999');
-      await tester.pumpAndSettle();
-      final textField = tester.widget<TextFormField>(urlFieldFinder);
-      expect(textField.controller?.text, equals('http://127.0.0.1:9999'));
+      expect(
+        tester.widget<TextFormField>(urlFieldFinder).controller?.text,
+        isEmpty,
+      );
+
+      // The hint names where the address comes from instead of showing a
+      // local address.
+      expect(find.text('Address shown in CompozyOS'), findsOneWidget);
+      _expectNoForbiddenCopy(tester);
     });
 
-    testWidgets('Test connection success displays connected status, persists URL + confirmation on continue', (tester) async {
+    testWidgets('a previously saved address is restored for a reconnect',
+        (tester) async {
+      final repository = _InMemorySettingsRepository(
+        const Settings(baseUrl: 'http://192.168.0.10:2123'),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsRepositoryProvider.overrideWithValue(repository),
+            settingsProvider.overrideWith((ref) => SettingsNotifier(repository)),
+          ],
+          child: const MaterialApp(home: DaemonSetupScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final urlField = find.byKey(const Key('daemon_setup_url_field'));
+      expect(
+        tester.widget<TextFormField>(urlField).controller?.text,
+        'http://192.168.0.10:2123',
+      );
+    });
+
+    testWidgets(
+        'successful test shows connected status and persists address + confirmation',
+        (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final repository = SettingsRepository(preferences: prefs);
 
@@ -56,16 +130,12 @@ void main() {
             settingsProvider.overrideWith(
               (ref) => SettingsNotifier(
                 repository,
-                const Settings(
-                  baseUrl: 'http://10.0.2.2:2123',
-                  hasConfirmedConnection: false,
-                ),
+                const Settings(hasConfirmedConnection: false),
               ),
             ),
           ],
           child: MaterialApp(
             home: DaemonSetupScreen(
-              isAndroid: true,
               onConnected: () {
                 connectedCallbackCalled = true;
               },
@@ -83,35 +153,37 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap Test connection
+      final urlField = find.byKey(const Key('daemon_setup_url_field'));
+      await tester.enterText(urlField, 'https://daemon.example:8443');
+      await tester.pumpAndSettle();
+
       final testBtnFinder = find.byKey(const Key('daemon_setup_test_button'));
       await tester.ensureVisible(testBtnFinder);
       await tester.tap(testBtnFinder);
       await tester.pumpAndSettle();
 
-      // Verify connected state banner appears
       expect(find.byKey(const Key('daemon_setup_success_banner')), findsOneWidget);
       expect(find.text('Connected'), findsOneWidget);
       expect(find.text('CompozyOS Daemon · v1.0.0'), findsOneWidget);
 
-      // Verify primary button changed to Continue
-      final continueBtnFinder = find.byKey(const Key('daemon_setup_continue_button'));
+      final continueBtnFinder =
+          find.byKey(const Key('daemon_setup_continue_button'));
       expect(continueBtnFinder, findsOneWidget);
 
-      // Tap Continue
       await tester.ensureVisible(continueBtnFinder);
       await tester.tap(continueBtnFinder);
       await tester.pumpAndSettle();
 
       expect(connectedCallbackCalled, isTrue);
 
-      // Verify URL and confirmation persisted
       final savedSettings = await repository.loadSettings();
-      expect(savedSettings.baseUrl, equals('http://10.0.2.2:2123'));
+      expect(savedSettings.baseUrl, equals('https://daemon.example:8443'));
       expect(savedSettings.hasConfirmedConnection, isTrue);
     });
 
-    testWidgets('Test connection failure shows honest error and does not persist confirmation', (tester) async {
+    testWidgets(
+        'a failed connection stays on the form with the error and no shell',
+        (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final repository = SettingsRepository(preferences: prefs);
 
@@ -138,73 +210,49 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap Test connection
+      await tester.enterText(
+        find.byKey(const Key('daemon_setup_url_field')),
+        'https://daemon.example:8443',
+      );
+      await tester.pumpAndSettle();
+
       final testBtnFinder = find.byKey(const Key('daemon_setup_test_button'));
       await tester.ensureVisible(testBtnFinder);
       await tester.tap(testBtnFinder);
       await tester.pumpAndSettle();
 
-      // Error banner should be visible
+      // The user stays on the form, with the reason shown.
+      expect(find.byKey(const Key('daemon_setup_url_field')), findsOneWidget);
       expect(find.byKey(const Key('daemon_setup_error_banner')), findsOneWidget);
       expect(find.text('Connection failed'), findsOneWidget);
 
-      // Confirmation is NOT persisted
-      final savedSettings = await repository.loadSettings();
-      expect(savedSettings.hasConfirmedConnection, isFalse);
-
-      // Primary button is still Test connection (allows retry)
+      // Retry is still the primary action: no shell, no continue.
       expect(find.byKey(const Key('daemon_setup_test_button')), findsOneWidget);
       expect(find.byKey(const Key('daemon_setup_continue_button')), findsNothing);
+
+      final savedSettings = await repository.loadSettings();
+      expect(savedSettings.hasConfirmedConnection, isFalse);
     });
 
-    testWidgets('Continue offline enters shell without marking connection confirmed', (tester) async {
-      final prefs = await SharedPreferences.getInstance();
-      final repository = SettingsRepository(preferences: prefs);
-
-      bool offlineCallbackCalled = false;
-
+    testWidgets('offers no offline escape from the connection form',
+        (tester) async {
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            settingsRepositoryProvider.overrideWithValue(repository),
-            settingsProvider.overrideWith(
-              (ref) => SettingsNotifier(
-                repository,
-                const Settings(hasConfirmedConnection: false),
-              ),
-            ),
-          ],
-          child: MaterialApp(
-            home: DaemonSetupScreen(
-              onContinueOffline: () {
-                offlineCallbackCalled = true;
-              },
-            ),
-          ),
+        const ProviderScope(
+          child: MaterialApp(home: DaemonSetupScreen()),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Tap Continue offline
-      final offlineBtnFinder = find.byKey(const Key('daemon_setup_offline_button'));
-      await tester.ensureVisible(offlineBtnFinder);
-      await tester.tap(offlineBtnFinder);
-      await tester.pumpAndSettle();
-
-      expect(offlineCallbackCalled, isTrue);
-
-      // Flag remains false
-      final savedSettings = await repository.loadSettings();
-      expect(savedSettings.hasConfirmedConnection, isFalse);
+      expect(find.byKey(const Key('daemon_setup_offline_button')), findsNothing);
+      expect(find.text('Continue offline'), findsNothing);
+      expect(find.text('Continuar offline'), findsNothing);
     });
 
-    testWidgets('Inline URL validation rejects invalid scheme or empty host', (tester) async {
+    testWidgets('inline URL validation rejects invalid scheme or empty host',
+        (tester) async {
       await tester.pumpWidget(
         const ProviderScope(
-          child: MaterialApp(
-            home: DaemonSetupScreen(),
-          ),
+          child: MaterialApp(home: DaemonSetupScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -212,7 +260,6 @@ void main() {
       final urlField = find.byKey(const Key('daemon_setup_url_field'));
       final testBtnFinder = find.byKey(const Key('daemon_setup_test_button'));
 
-      // Enter invalid URL
       await tester.enterText(urlField, 'ftp://invalid-url');
       await tester.ensureVisible(testBtnFinder);
       await tester.tap(testBtnFinder);
@@ -220,7 +267,6 @@ void main() {
 
       expect(find.text('Scheme must be http or https'), findsOneWidget);
 
-      // Enter empty URL
       await tester.enterText(urlField, '');
       await tester.ensureVisible(testBtnFinder);
       await tester.tap(testBtnFinder);
@@ -229,20 +275,47 @@ void main() {
       expect(find.text('Enter the daemon address'), findsOneWidget);
     });
 
-    testWidgets('Renders Android helper text on Android', (tester) async {
+    testWidgets('invalid URL copy never uses a host example', (tester) async {
       await tester.pumpWidget(
         const ProviderScope(
+          child: MaterialApp(home: DaemonSetupScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('daemon_setup_url_field')),
+        'not a url',
+      );
+      await tester.tap(find.byKey(const Key('daemon_setup_test_button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Enter the full address, including http:// or https://'),
+        findsOneWidget,
+      );
+      _expectNoForbiddenCopy(tester);
+    });
+
+    testWidgets('renders the neutral English form on Android', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
           child: MaterialApp(
-            home: DaemonSetupScreen(isAndroid: true),
+            theme: CompozyTheme.darkTheme,
+            locale: const Locale('en'),
+            supportedLocales: supportedAppLocales,
+            localizationsDelegates: const [
+              ...GlobalMaterialLocalizations.delegates,
+              AppStrings.delegate,
+            ],
+            home: const DaemonSetupScreen(isAndroid: true),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('On Android, localhost refers to the device itself'),
-        findsOneWidget,
-      );
+      expect(find.text('Connect to the daemon'), findsOneWidget);
+      _expectNoForbiddenCopy(tester);
     });
   });
 }

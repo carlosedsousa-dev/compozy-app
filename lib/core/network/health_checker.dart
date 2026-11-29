@@ -5,10 +5,16 @@ import '../settings/settings_repository.dart';
 import 'api_exceptions.dart';
 import 'compozy_api_client.dart';
 
+/// The checker only depends on what a probe needs: the base URL and the token.
+///
+/// Watching the whole [settingsProvider] recreated the checker — and therefore
+/// re-ran the probe — on unrelated writes such as a theme or language change.
 final healthCheckerProvider = Provider<HealthChecker>((ref) {
   final apiClient = ref.watch(compozyApiClientProvider);
-  final settings = ref.watch(settingsProvider);
-  return HealthChecker(apiClient: apiClient, baseUrl: settings.baseUrl);
+  final (baseUrl, _) = ref.watch(
+    settingsProvider.select((settings) => (settings.baseUrl, settings.apiToken)),
+  );
+  return HealthChecker(apiClient: apiClient, baseUrl: baseUrl);
 });
 
 /// Client for checking connectivity and reachability of the CompozyOS daemon.

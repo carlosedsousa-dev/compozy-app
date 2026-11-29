@@ -14,10 +14,9 @@ import 'daemon_setup_screen.dart';
 /// 1. `settings.hasConfirmedConnection == true` -> [AppNavigationShell] immediately,
 ///    even if the daemon is offline (the existing offline banner handles that).
 /// 2. `settings.hasConfirmedConnection == false` -> [DaemonSetupScreen] on every platform.
-///    First run always configures; no silent auto-confirm, no timeout race.
-/// 3. "Continue offline" -> [AppNavigationShell] as gate-local bypass state without
-///    marking connection confirmed in persistent settings.
-class ConnectionGate extends ConsumerStatefulWidget {
+///    First run always configures; there is no offline escape, so a user who
+///    has not confirmed a connection never reaches the shell.
+class ConnectionGate extends ConsumerWidget {
   final Widget? shellOverride;
   final Widget? setupOverride;
   final Future<Map<String, dynamic>?> Function(String url)? testConnectionOverride;
@@ -30,28 +29,16 @@ class ConnectionGate extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<ConnectionGate> createState() => _ConnectionGateState();
-}
-
-class _ConnectionGateState extends ConsumerState<ConnectionGate> {
-  bool _bypassedOffline = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
 
-    if (settings.hasConfirmedConnection || _bypassedOffline) {
-      return widget.shellOverride ?? const AppNavigationShell();
+    if (settings.hasConfirmedConnection) {
+      return shellOverride ?? const AppNavigationShell();
     }
 
-    return widget.setupOverride ??
+    return setupOverride ??
         DaemonSetupScreen(
-          testConnectionOverride: widget.testConnectionOverride,
-          onContinueOffline: () {
-            setState(() {
-              _bypassedOffline = true;
-            });
-          },
+          testConnectionOverride: testConnectionOverride,
         );
   }
 }

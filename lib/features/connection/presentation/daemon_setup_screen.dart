@@ -7,25 +7,23 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/i18n/app_strings.dart';
 import '../../../core/network/api_exceptions.dart';
 import '../../../core/network/compozy_api_client.dart';
-import '../../../core/presentation/app_shell.dart';
 import '../../../core/presentation/compozy_feedback.dart';
 import '../../../core/settings/settings_repository.dart';
 import '../../../core/theme/compozy_theme.dart';
 
 /// Screen displayed when no confirmed connection exists to the CompozyOS daemon.
 ///
-/// Prompts the user to configure and verify connectivity with their local daemon:
-/// daemon-address input, inline validation, test-connection verification, and an
-/// offline continuation bypass.
+/// Prompts the user to configure and verify connectivity with their daemon:
+/// daemon-address input, inline validation, and test-connection verification.
+/// The field starts empty on a fresh install; a previously saved address is
+/// restored so a reconnect does not require retyping it.
 class DaemonSetupScreen extends ConsumerStatefulWidget {
-  final VoidCallback? onContinueOffline;
   final VoidCallback? onConnected;
   final bool? isAndroid;
   final Future<Map<String, dynamic>?> Function(String url)? testConnectionOverride;
 
   const DaemonSetupScreen({
     super.key,
-    this.onContinueOffline,
     this.onConnected,
     this.isAndroid,
     this.testConnectionOverride,
@@ -50,11 +48,17 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
   void initState() {
     super.initState();
     final settings = ref.read(settingsProvider);
-    final effectiveUrl = normalizeCompozyBaseUrl(
+    final defaultUrl = defaultCompozyBaseUrl(isAndroid: _isAndroid);
+    final savedUrl = normalizeCompozyBaseUrl(
       settings.baseUrl,
       isAndroid: _isAndroid,
     );
-    _urlController = TextEditingController(text: effectiveUrl);
+    // A fresh install carries the built-in default, which must never be
+    // presented as if the user had typed it. Only a previously saved address
+    // that differs from that default is restored.
+    _urlController = TextEditingController(
+      text: savedUrl == defaultUrl ? '' : savedUrl,
+    );
     _urlController.addListener(_onUrlChanged);
   }
 
@@ -215,19 +219,6 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
     }
   }
 
-  void _handleContinueOffline() {
-    compozyHaptic();
-    if (widget.onContinueOffline != null) {
-      widget.onContinueOffline!();
-    } else if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AppNavigationShell()),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -319,7 +310,7 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: palette.surface2,
-                        hintText: 'http://10.0.2.2:2123',
+                        hintText: strings.setupAddressHint,
                         hintStyle: TextStyle(
                           color: palette.subtle,
                           fontFamily: 'monospace',
@@ -374,40 +365,6 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
-                    // Android-only helper text
-                    if (_isAndroid) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: palette.card,
-                          borderRadius: CompozyRadius.card,
-                          border: Border.all(color: palette.line, width: 1),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: 18,
-                              color: palette.muted,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                strings.setupAndroidHint,
-                                style: TextStyle(
-                                  color: palette.muted,
-                                  fontSize: textScaler.scale(12),
-                                  height: 1.4,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
 
                     // Connection Test Feedback (Success / Error / Progress)
                     if (_isTesting) ...[
@@ -608,32 +565,6 @@ class _DaemonSetupScreenState extends ConsumerState<DaemonSetupScreen> {
                           ],
                         ),
                       ),
-
-                    const SizedBox(height: 12),
-
-                    // Secondary Button: Continue offline
-                    TextButton(
-                      key: const Key('daemon_setup_offline_button'),
-                      onPressed: _handleContinueOffline,
-                      style: TextButton.styleFrom(
-                        foregroundColor: palette.muted,
-                        minimumSize: const Size(double.infinity, 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 14,
-                        ),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: CompozyRadius.pill,
-                        ),
-                      ),
-                      child: Text(
-                        strings.setupContinueOffline,
-                        style: TextStyle(
-                          fontSize: textScaler.scale(13),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
